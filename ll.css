@@ -782,14 +782,14 @@
   border-top:1px dashed var(--line);
   flex-wrap:wrap;
 }
-.cw-label{font-size:12px;color:var(--sub)}
-.cw-input{
-  width:78px;text-align:center;
+.cw-label{font-size:12px;color:var(--sub);flex:0 0 auto}
+.field .custom-word-row .cw-input{
+  width:78px;flex:0 0 auto;text-align:center;
   background:var(--panel2);border:1px solid var(--line);border-radius:8px;
   padding:7px 8px;font-size:15px;font-weight:600;color:var(--txt);
 }
 .cw-input:focus{outline:none;border-color:var(--accent);color:var(--accent2)}
-.cw-unit{font-size:12px;color:var(--sub)}
+.cw-unit{font-size:12px;color:var(--sub);flex:0 0 auto}
 .cw-btn{margin-left:auto}
 .cw-hint{font-size:11px;color:var(--accent2);margin-top:6px}
 
@@ -1237,3 +1237,51 @@ body.dock-hidden #stage,
   border-color:rgba(255,171,94,.5);
   color:#ffc993;
 }
+
+/* ============ 规划对照表 ============ */
+.cw-plan-row{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  margin-top:10px;padding-top:10px;
+  border-top:1px dashed rgba(255,255,255,.07);
+}
+.cw-plan-now{font-size:11.5px;color:var(--sub)}
+.cw-plan-now b{color:#ffc993;font-weight:600}
+.cw-help{
+  font-size:11.5px;
+  padding:5px 9px;
+  border-radius:8px;
+  background:rgba(120,150,255,.10);
+  border:1px solid rgba(120,150,255,.28);
+  color:#9db3ff;
+  white-space:nowrap;
+}
+.cw-help:hover{background:rgba(120,150,255,.20);color:#bcd0ff}
+.plan-card{max-width:520px}
+.plan-table{
+  width:100%;border-collapse:collapse;margin:10px 0 12px;
+  font-size:12.5px;
+}
+.plan-table th{
+  text-align:left;padding:6px 8px;font-weight:600;font-size:11.5px;
+  color:var(--sub);border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.plan-table td{
+  padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.05);
+  vertical-align:top;
+}
+.plan-table td.num{white-space:nowrap;color:var(--fg)}
+.plan-table td.sp{font-size:11.5px;line-height:1.65;color:var(--sub)}
+.plan-table tr.on td{background:rgba(255,171,94,.10)}
+.plan-table tr.on td.num{color:#ffc993;font-weight:600}
+.cur-dot{
+  display:inline-block;margin-left:5px;padding:1px 5px;border-radius:5px;
+  font-size:9.5px;font-style:normal;
+  background:rgba(255,171,94,.22);color:#ffc993;
+}
+.plan-note{
+  font-size:11.5px;line-height:1.85;color:var(--sub);
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  padding:9px 11px;margin-bottom:12px;
+}
+.plan-note p{margin:0}
+.plan-note p:first-child{margin-bottom:2px;color:var(--fg)}
