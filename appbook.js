@@ -1045,6 +1045,68 @@
     g2.appendChild(mk('avoid', '不要写的', '不要金手指、不要大团圆…', true));
     body.appendChild(g2);
 
+  /* ============ 规划对照表（字数 · 格数 · 卷数 · 三级推进） ============ */
+  function planRow(target) {
+    const cells = Math.max(8, Math.round(target / 11000));
+    const vols = Math.max(3, Math.min(8, Math.round(cells / 9)));
+    return { target, cells, vols };
+  }
+
+  /* 按卷数给出三级推进的建议分布 */
+  function stageSplit(vols) {
+    if (vols <= 3) return [[1, 1], [2, 2], [3, 3]];
+    const a = Math.max(1, Math.round(vols * 0.25));
+    const b = Math.max(1, Math.round(vols * 0.4));
+    const c = Math.max(1, vols - a - b);
+    return [[1, a], [a + 1, a + b], [a + b + 1, a + b + c]];
+  }
+
+  function showPlanTable(b) {
+    if (!b) b = Books.current();
+    const cur = planRow(b.target || 380000);
+    const list = [40, 60, 80, 100, 120, 150].map(w => planRow(w * 10000));
+
+    const host = document.createElement('div');
+    host.className = 'mat-confirm-back';
+    let rows = '';
+    list.forEach(r => {
+      const sp = stageSplit(r.vols);
+      const isCur = Math.abs(r.target - cur.target) < 5000;
+      rows += '<tr class="' + (isCur ? 'on' : '') + '">'
+        + '<td class="num">' + (r.target / 10000) + ' 万'
+        + (isCur ? '<i class="cur-dot">当前</i>' : '') + '</td>'
+        + '<td class="num">' + r.cells + '</td>'
+        + '<td class="num">' + r.vols + '</td>'
+        + '<td class="sp">' + sp.map((x, i) => '第' + x[0] + '-' + x[1] + '卷').join('<br>') + '</td>'
+        + '</tr>';
+    });
+
+    host.innerHTML =
+      '<div class="mat-confirm-card plan-card">'
+      + '<h2>规划对照<button class="close">×</button></h2>'
+      + '<div class="hint">修正：格数 = 目标字数 ÷ 11000；卷数 = 格数 ÷ 9（限制 3-8 卷）。</div>'
+      + '<table class="plan-table"><thead><tr>'
+      + '<th>目标字数</th><th>格数</th><th>卷数</th><th>三级推进建议</th>'
+      + '</tr></thead><tbody>' + rows + '</tbody></table>'
+      + '<div class="plan-note">'
+      + '<p><b>规则</b></p>'
+      + '<p>· 格数 = max(8, 目标字数 ÷ 11000)</p>'
+      + '<p>· 卷数 = 格数 ÷ 9 取整，再用 3-8 限制</p>'
+      + '<p>· <b>80 万字以上卷数固定 8 卷</b>，三级推进（1-2 / 3-5 / 6-8）不用改</p>'
+      + '<p>· <b>80 万字以下卷数会变少</b>，三级推进必须同步重分</p>'
+      + '<p><b>顺序</b>：① 改字数 → ② 改三级推进卷范围 → ③ 生成全部卷</p>'
+      + '<p style="color:#f39c6b">⚠ 只改字数不改三级推进，旧卷号会超出新卷数，生成结果会错位</p>'
+      + '</div>'
+      + '<div class="sheet-acts"><button class="ghost-btn" id="planClose">知道了</button></div>'
+      + '</div>';
+
+    document.body.appendChild(host);
+    const closeIt = () => host.remove();
+    host.querySelector('.close').onclick = closeIt;
+    host.querySelector('#planClose').onclick = closeIt;
+    host.onclick = (e) => { if (e.target === host) closeIt(); };
+  }
+
     /* 目标字数 */
     const tf = el('div', 'field');
     tf.appendChild(el('label', '', '全书目标字数'));
@@ -1126,7 +1188,22 @@
     customRow.appendChild(cInp);
     customRow.appendChild(cUnit);
     customRow.appendChild(cBtn);
+
     tf.appendChild(customRow);
+
+    /* 规划对照：独立一行，避免和自定义输入挤在一起 */
+    const planRowEl = el('div', 'cw-plan-row');
+    const cHelp = el('button', 'mini cw-help', '? 规划对照');
+    cHelp.title = '查看不同目标字数对应的格数、卷数，以及三级推进该怎么分';
+    cHelp.onclick = () => showPlanTable(b);
+    planRowEl.appendChild(cHelp);
+
+    /* 当前值速览 */
+    const curCells = Math.max(8, Math.round(b.target / 11000));
+    const curVols = Math.max(3, Math.min(8, Math.round(curCells / 9)));
+    planRowEl.appendChild(el('span', 'cw-plan-now',
+      '当前 ' + (b.target / 10000).toFixed(0) + ' 万 → ' + curCells + ' 格 / ' + curVols + ' 卷'));
+    tf.appendChild(planRowEl);
 
     /* 当前目标 + 建议篇数 */
     const cHint = el('div', 'cw-hint');
