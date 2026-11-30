@@ -987,6 +987,10 @@
       partTitle, partWords,
       feedback: feedbackOf(d)
     });
+    /* 原样留存这次真正发出去的指令（不整理、不解析） */
+    try {
+      if (window.PROMPTLOG) PROMPTLOG.save(book, u, idx, P.system, user);
+    } catch (e) {}
     return API.chat({ messages: API.buildMessages(P.system, user), onDelta, signal });
   }
 
