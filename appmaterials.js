@@ -121,32 +121,41 @@
     /* 素材模式下同步"上次停留"的记忆 */
     if (p && viewMode !== 'ai' && p.matSel >= 0) matSelMemo = p.matSel;
 
-    if (!p || !p.materials.length) {
-      ta.value = '';
-      ta.disabled = true;
-      title.textContent = '构成要素';
-      ver.textContent = '素材 0/0';
-      return;
-    }
-    ta.disabled = false;
     const aiIdx = aiList();
     const aiTotal = aiIdx.length;
+    if (!(aiSel >= 0 && aiSel < aiTotal)) aiSel = aiTotal ? aiTotal - 1 : 0;
     const aiCur = aiIdx.indexOf(aiSel);
+    const hasMat = !!(p && p.materials && p.materials.length);
 
-    if (viewMode === 'ai' && aiTotal) {
-      /* 显示 AI 稿 */
+    /* 没有素材时，「AI稿」按钮依然要能看 AI 正文稿 */
+    const showAi = (viewMode === 'ai') && aiTotal > 0;
+
+    if (showAi) {
       ta.value = aiText(aiIdx[aiSel]) || '';
       ta.readOnly = true;
+      ta.disabled = false;
       title.textContent = '构成要素 · AI稿' + (aiSel + 1);
-    } else {
-      ta.value = p.materials[p.matSel] ? p.materials[p.matSel].text : '';
+    } else if (hasMat) {
+      const i = (p.matSel >= 0 && p.matSel < p.materials.length) ? p.matSel : 0;
+      ta.value = p.materials[i] ? p.materials[i].text : '';
       ta.readOnly = false;
-      title.textContent = '构成要素 · 素材' + (p.matSel + 1);
+      ta.disabled = false;
+      title.textContent = '构成要素 · 素材' + (i + 1);
+    } else {
+      /* 既没素材、也没在 AI 模式 → 空框提示 */
+      ta.value = '';
+      ta.readOnly = false;
+      ta.disabled = true;
+      title.textContent = '构成要素';
     }
-    ver.textContent = '素材 ' + (p.matSel + 1) + '/' + p.materials.length;
-    ver.classList.toggle('multi', p.materials.length > 1);
+
+    ver.textContent = hasMat
+      ? ('素材 ' + ((p.matSel >= 0 ? p.matSel : 0) + 1) + '/' + p.materials.length)
+      : '素材 0/0';
+    ver.classList.toggle('multi', hasMat && p.materials.length > 1);
     ver.classList.toggle('off', viewMode === 'ai');
     ver.classList.toggle('on', viewMode !== 'ai');
+    ver.disabled = !hasMat && aiTotal === 0;
 
     const aiBtn = box.querySelector('#matAi');
     if (aiBtn) {
