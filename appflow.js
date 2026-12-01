@@ -488,6 +488,13 @@
     const ctrl = new AbortController();
     A.setBusy({ ctrl, label: '正在写第' + (idx + 1) + '节', text: '', mode: 'unit-draft', partIdx: idx });
     A.render();
+    /* 生成 AI 稿时同样弹出构成要素悬浮框（render 之后再弹，避免被覆盖） */
+    if (window.MATFLOAT) {
+      try {
+        MATFLOAT.attach(b, u, idx);
+        MATFLOAT.show();
+      } catch (e) {}
+    }
     try {
       const out = await LEngine.genPart(b, u, idx, (dl, full) => {
         A.setBusy(Object.assign({}, A.busy, { text: full }));
@@ -529,6 +536,10 @@
     ctrl.signal.addEventListener('abort', () => { cancelled = true; });
     A.setBusy({ ctrl, label: '正在写第' + (start + 1) + '节', text: '', mode: 'unit-draft', partIdx: start });
     A.render();
+    /* 全自动续写时同样弹出构成要素悬浮框 */
+    if (window.MATFLOAT) {
+      try { MATFLOAT.attach(b, u, start); MATFLOAT.show(); } catch (e) {}
+    }
 
     try {
       await LEngine.autoDraft(b, u, start, {
