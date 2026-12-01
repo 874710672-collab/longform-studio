@@ -189,7 +189,8 @@
   function show() {
     if (!box) build();
     bindOnce();
-    if (curMatHolder() && curMatHolder().materials.length) {
+    /* 没有素材也显示空框（生成 AI 稿时会主动弹出，方便等结果时先看着点） */
+    if (curMatHolder()) {
       box.hidden = false;
       const saved = loadPos();
       if (saved) applyPos(box, saved.x, saved.y);
@@ -451,16 +452,14 @@
     if (!box) build();
     bindOnce();
     paint();
-    /* 有素材且上次是开着的 → 自动显示 */
-    const p = curMatHolder();
-    if (p && p.materials.length && localStorage.getItem(OPEN_KEY) !== '0') {
+    /* 记住的开着 → 保持显示（有素材没素材都显示，没素材时是空框） */
+    if (localStorage.getItem(OPEN_KEY) === '1') {
       box.hidden = false;
       const saved = loadPos();
       if (saved) applyPos(box, saved.x, saved.y);
       else requestAnimationFrame(() => applyPos(box, window.innerWidth - W - 14, Math.round(window.innerHeight * 0.16)));
-    } else if (box) {
-      box.hidden = true;
     }
+    /* 关着的话不动它——交给 render 里的环境判断 */
   }
 
   /* 离开「分节正文」环节：隐藏并断开上下文 */
