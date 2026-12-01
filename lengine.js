@@ -1020,8 +1020,14 @@
     return u;
   }
 
-  function joinDraft(u) {
-    return (u.steps.draft.parts || []).filter(Boolean).map(x => x.title + '\n' + x.body).join('\n\n').trim();
+  /* 拼成整篇正文。
+     withTitle=false（默认）：只拼正文，不带「第N节｜标题｜约X字」这类规划信息
+     withTitle=true：保留小节标题，用于大纲/目录类导出 */
+  function joinDraft(u, withTitle) {
+    return (u.steps.draft.parts || []).filter(Boolean)
+      .map(x => withTitle ? ((x.title || '') + '\n' + (x.body || '')) : (x.body || ''))
+      .filter(t => t.trim())
+      .join('\n\n').trim();
   }
 
   /* 分段润色（复用短篇思路，按节切块） */
