@@ -1380,3 +1380,60 @@ body.dock-hidden #stage,
 @media (max-width:560px){
   .pt-float{left:8px !important;right:8px;width:auto;top:80px}
 }
+
+/* ============ 单元 · 格子归属 ============ */
+.cell-chip{
+  display:inline-block;
+  padding:1px 7px;border-radius:6px;
+  background:rgba(185,166,255,.12);
+  border:1px solid rgba(185,166,255,.28);
+  color:var(--accent2);
+  cursor:pointer;
+  transition:background .12s;
+}
+.cell-chip:hover{background:rgba(185,166,255,.24);color:#d6ccff}
+.cell-chip.orphan{
+  background:rgba(232,131,122,.14);
+  border-color:rgba(232,131,122,.40);
+  color:#e8837a;
+}
+.cell-chip.orphan:hover{background:rgba(232,131,122,.26)}
+
+.cell-edit-card{max-width:460px}
+.cell-edit-row{
+  display:flex;align-items:center;gap:8px;
+  margin:12px 0 8px;
+}
+.ce-lbl{font-size:13px;color:var(--sub);flex:0 0 auto}
+.ce-input{
+  width:88px;flex:0 0 auto;
+  text-align:center;
+  background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  padding:8px;font-size:16px;font-weight:600;color:var(--txt);
+}
+.ce-input:focus{outline:none;border-color:var(--accent);color:var(--accent2)}
+.ce-cur{
+  font-size:12px;line-height:1.7;
+  padding:7px 10px;margin-bottom:10px;
+  border-radius:8px;background:var(--panel2);border:1px solid var(--line);
+  min-height:32px;
+}
+.ce-ok{color:#7fc98b}
+.ce-warn{color:#e8837a}
+.ce-list{
+  max-height:200px;overflow:auto;
+  border-radius:9px;border:1px solid var(--line);
+  background:rgba(255,255,255,.015);
+  margin-bottom:12px;
+}
+.ce-item{
+  display:block;width:100%;text-align:left;
+  padding:7px 10px;font-size:12px;
+  background:transparent;border:none;
+  border-bottom:1px solid rgba(255,255,255,.04);
+  color:var(--sub);cursor:pointer;
+}
+.ce-item:hover{background:rgba(185,166,255,.12);color:var(--fg)}
+.ce-item.on{background:rgba(185,166,255,.20);color:var(--accent2)}
+.ce-item.taken{color:#8a7f80}
+.ce-item.taken:hover{color:#e8837a}
