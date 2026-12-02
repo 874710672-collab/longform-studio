@@ -105,7 +105,7 @@
       }
     });
 
-    const cur = cells.find(c => c.step === u.spineAt) || null;
+    const cur = (u.spineAt > 0 ? cells.find(c => c.step === u.spineAt) : null) || null;
 
     /* 候选格子的说明文本 */
     const describe = (c) => {
@@ -120,6 +120,9 @@
       + '<h2>指定这一篇对应的格子<button class="close">×</button></h2>'
       + '<div class="hint">填格子的<b>序号</b>（就是推进表里格子左上角的数字）。'
       + '留空表示不绑定任何格子。</div>'
+      + (u.kind === 'side'
+          ? '<div class="hint" style="color:#e8837a">这篇现在是<b>副线</b>。指定格子后会自动改回主线。</div>'
+          : '')
       + '<div class="cell-edit-row">'
       + '<span class="ce-lbl">第</span>'
       + '<input class="ce-input" id="ceNum" type="number" min="1" max="' + maxStep + '" step="1" '
@@ -243,8 +246,11 @@
     /* 格子归属：可点击修改（副线显示「副线」，主线显示「第 N 格」并可改） */
     const cellChip = el('span', 'cell-chip' + (u.orphan ? ' orphan' : ''),
       u.kind === 'side' ? '副线' : (u.orphan ? '无对应格 · 点此指定' : '第 ' + u.spineAt + ' 格'));
-    cellChip.title = u.kind === 'side' ? '副线单元不占推进表格子' : '点这里可以改成别的格子序号';
-    cellChip.onclick = () => { if (u.kind !== 'side') editCellOf(b, u); };
+    cellChip.title = u.kind === 'side'
+      ? '副线单元不占推进表格子（点这里可以改成主线并指定格子）'
+      : '点这里可以改成别的格子序号';
+    /* 副线也允许点开：万一被判成了副线，可以在这里改回主线并指定格子 */
+    cellChip.onclick = () => editCellOf(b, u);
     meta.appendChild(el('span', '', `第 ${u.idx + 1} 篇 · `));
     meta.appendChild(cellChip);
     meta.appendChild(el('span', '', `${t.name}档 ${t.min}-${t.max} 字`));
