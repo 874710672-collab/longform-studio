@@ -252,6 +252,34 @@
         }
 
         Books.pushHistory(b, '编辑格子', `第${c.step}格 ${c.title}`);
+
+        /* 档位同步到对应单元：没写内容就直接改，写了内容才问 */
+        const up = LEngine.unitOfCellMain(b, c);
+        if (up) {
+          const tierName = ({ s: '小', m: '中', l: '大' })[up.tier] || '中';
+          const cellName = c.size || '中';
+          if (tierName !== cellName || (up.beats || 5) !== (c.beats || 5)) {
+            if (!LEngine.unitHasContent(up)) {
+              LEngine.syncTierFromCell(b, c);
+              toast(`已保存，并把第${up.idx + 1}篇的档位同步为「${cellName}」`);
+            } else {
+              A.persist();
+              A.closeSheet();
+              A.render();
+              setTimeout(() => {
+                if (confirm(`这一格改成了「${cellName}」档，但第${up.idx + 1}篇已经有内容（现在是「${tierName}」档）。\n\n要把这一篇也改成「${cellName}」档吗？\n\n改成「${cellName}」档后，已写好的正文不会删除，但字数目标会变。`)) {
+                  LEngine.syncTierFromCell(b, c);
+                  LEngine.markStale(b, up.idx, '格子改档同步');
+                  Books.pushHistory(b, '格子改档', `第${up.idx + 1}篇 同步为「${cellName}」档`);
+                  A.persist(); A.render();
+                  toast(`第${up.idx + 1}篇已改为「${cellName}」档`);
+                }
+              }, 60);
+              return;
+            }
+          }
+        }
+
         A.persist(); A.closeSheet(); A.render();
         toast('已保存');
       };
