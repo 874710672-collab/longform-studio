@@ -88,6 +88,138 @@
     return map[k] || '';
   }
 
+  /* ---------- 手动指定单元对应的格子 ---------- */
+  function editCellOf(b, u) {
+    const cells = window.GRID ? GRID.reindex(b.spine || []) : (b.spine || []);
+    if (!cells.length) { A.toast('推进表还没有格子，先生成格子'); return; }
+
+    const maxStep = cells.reduce((m, c) => Math.max(m, c.step || 0), 0);
+
+    /* 哪些格子已被别的单元占了 */
+    const takenBy = {};
+    (b.units || []).forEach(x => {
+      if (x.kind === 'main' && x.id !== u.id && x.gridId) takenBy[x.gridId] = x;
+      else if (x.kind === 'main' && x.id !== u.id && x.spineAt > 0) {
+        const c = cells.find(cc => cc.step === x.spineAt);
+        if (c) takenBy[c.id] = x;
+      }
+    });
+
+    const cur = cells.find(c => c.step === u.spineAt) || null;
+
+    /* 候选格子的说明文本 */
+    const describe = (c) => {
+      const owner = takenBy[c.id];
+      return (c.step + ' · ' + (c.title || '(无标题)') + (owner ? '（已被第' + (owner.idx + 1) + '篇占用）' : ''));
+    };
+
+    const host = document.createElement('div');
+    host.className = 'mat-confirm-back';
+    host.innerHTML =
+      '<div class="mat-confirm-card cell-edit-card">'
+      + '<h2>指定这一篇对应的格子<button class="close">×</button></h2>'
+      + '<div class="hint">填格子的<b>序号</b>（就是推进表里格子左上角的数字）。'
+      + '留空表示不绑定任何格子。</div>'
+      + '<div class="cell-edit-row">'
+      + '<span class="ce-lbl">第</span>'
+      + '<input class="ce-input" id="ceNum" type="number" min="1" max="' + maxStep + '" step="1" '
+      + 'value="' + (u.spineAt > 0 ? u.spineAt : '') + '" placeholder="' + (cur ? cur.step : '1') + '">'
+      + '<span class="ce-lbl">格</span>'
+      + '</div>'
+      + '<div class="ce-cur" id="ceCur"></div>'
+      + '<div class="ce-list" id="ceList"></div>'
+      + '<div class="sheet-acts">'
+      + '<button class="ghost-btn" id="ceCancel">取消</button>'
+      + '<button class="primary-btn" id="ceOk">确定</button>'
+      + '</div>'
+      + '</div>';
+    document.body.appendChild(host);
+
+    const inp = host.querySelector('#ceNum');
+    const curBox = host.querySelector('#ceCur');
+    const listBox = host.querySelector('#ceList');
+
+    /* 当前状态提示 */
+    const paintCur = () => {
+      const n = parseInt(inp.value, 10);
+      if (!isFinite(n) || n <= 0) {
+        curBox.innerHTML = '<span class="ce-warn">不绑定格子：这篇会被当作「无对应格」处理</span>';
+        return;
+      }
+      const c = cells.find(cc => cc.step === n);
+      if (!c) {
+        curBox.innerHTML = '<span class="ce-warn">第 ' + n + ' 格不存在（当前共 ' + maxStep + ' 格）</span>';
+        return;
+      }
+      const owner = takenBy[c.id];
+      let s = '<span class="ce-ok">第 ' + c.step + ' 格：' + escXml(c.title || '(无标题)') + '</span>';
+      if (owner) s += '<span class="ce-warn">　注意：已被第 ' + (owner.idx + 1) + ' 篇占用，确定后那个单元会变成无对应格</span>';
+      curBox.innerHTML = s;
+    };
+
+    /* 快速选择列表（只列前 60 个，太多就靠输入） */
+    cells.slice(0, 60).forEach(c => {
+      const owner = takenBy[c.id];
+      const btn = document.createElement('button');
+      btn.className = 'ce-item' + (c.step === u.spineAt ? ' on' : '') + (owner ? ' taken' : '');
+      btn.textContent = describe(c);
+      btn.onclick = () => {
+        inp.value = c.step;
+        listBox.querySelectorAll('.ce-item').forEach(x => x.classList.remove('on'));
+        btn.classList.add('on');
+        paintCur();
+      };
+      listBox.appendChild(btn);
+    });
+
+    inp.oninput = paintCur;
+    paintCur();
+
+    const closeIt = () => host.remove();
+    host.querySelector('.close').onclick = closeIt;
+    host.querySelector('#ceCancel').onclick = closeIt;
+    host.onclick = (e) => { if (e.target === host) closeIt(); };
+
+    host.querySelector('#ceOk').onclick = () => {
+      const n = parseInt(inp.value, 10);
+      if (inp.value.trim() === '' || !isFinite(n) || n <= 0) {
+        u.spineAt = -1;
+        u.gridId = '';
+        u.orphan = true;
+        Books.pushHistory(b, '指定格子', `第${u.idx + 1}篇 → 不绑定格子`);
+        A.persist(); closeIt(); A.render();
+        A.toast('已解除格子绑定');
+        return;
+      }
+      const c = cells.find(cc => cc.step === n);
+      if (!c) { A.toast('第 ' + n + ' 格不存在'); return; }
+
+      /* 先把手占用这个格子的其他单元解绑 */
+      const owner = takenBy[c.id];
+      if (owner) {
+        owner.gridId = '';
+        owner.spineAt = -1;
+        owner.orphan = true;
+      }
+
+      u.spineAt = c.step;
+      u.gridId = c.id;
+      u.orphan = false;
+      if (u.kind !== 'main') u.kind = 'main';
+
+      Books.pushHistory(b, '指定格子',
+        `第${u.idx + 1}篇 → 第 ${c.step} 格「${c.title || ''}」` + (owner ? '，原第' + (owner.idx + 1) + '篇失联' : ''));
+      A.persist();
+      closeIt();
+      A.render();
+      A.toast('已绑定到第 ' + c.step + ' 格' + (owner ? '，第' + (owner.idx + 1) + '篇需重新指定' : ''));
+    };
+  }
+
+  function escXml(t) {
+    return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
   /* ---------- 单元头部 ---------- */
   function unitHead(b, u) {
     const c = el('div', 'card unit-head');
@@ -108,7 +240,13 @@
 
     const meta = el('div', 'uh-meta');
     const t = LEngine.tierOf(u);
-    meta.appendChild(el('span', '', `第 ${u.idx + 1} 篇 · ${u.kind === 'side' ? '副线' : '主线第 ' + u.spineAt + ' 格'}`));
+    /* 格子归属：可点击修改（副线显示「副线」，主线显示「第 N 格」并可改） */
+    const cellChip = el('span', 'cell-chip' + (u.orphan ? ' orphan' : ''),
+      u.kind === 'side' ? '副线' : (u.orphan ? '无对应格 · 点此指定' : '第 ' + u.spineAt + ' 格'));
+    cellChip.title = u.kind === 'side' ? '副线单元不占推进表格子' : '点这里可以改成别的格子序号';
+    cellChip.onclick = () => { if (u.kind !== 'side') editCellOf(b, u); };
+    meta.appendChild(el('span', '', `第 ${u.idx + 1} 篇 · `));
+    meta.appendChild(cellChip);
     meta.appendChild(el('span', '', `${t.name}档 ${t.min}-${t.max} 字`));
     meta.appendChild(el('span', '', `${u.beats} 个事件`));
     if (u.chapterLabel) meta.appendChild(el('span', '', '章节：' + u.chapterLabel));
