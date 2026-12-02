@@ -249,9 +249,12 @@
         const k = root.dataset.pick;
         if (k === u.tier) { A.closeSheet(); return; }
         u.tier = k;
-        Books.pushHistory(b, '改档位', `第${u.idx + 1}篇 → ${LT.TIERS[k].name}档（只改字数）`);
+        /* 顺带把格子的「建议规模」也改掉，避免提示词和实际档位打架 */
+        const sc = LEngine.syncTierToCell ? LEngine.syncTierToCell(b, u) : { changed: false };
+        Books.pushHistory(b, '改档位', `第${u.idx + 1}篇 → ${LT.TIERS[k].name}档（只改字数）`
+          + (sc.changed ? `，格子同步为「${({s:'小',m:'中',l:'大'})[k]}」` : ''));
         A.persist(); A.closeSheet(); A.render();
-        toast('已改为 ' + LT.TIERS[k].name + '档');
+        toast('已改为 ' + LT.TIERS[k].name + '档' + (sc.changed ? '，格子已同步' : ''));
       };
       root.querySelector('#tierReplan').onclick = () => {
         const k = root.dataset.pick;
@@ -261,8 +264,11 @@
         u.steps.outline.sel = 0;
         u.steps.outline.status = 'idle';
         u.steps.outline.feedback = '';
+        const sc2 = LEngine.syncTierToCell ? LEngine.syncTierToCell(b, u) : { changed: false };
         const n = LEngine.markStale(b, u.idx, '改档重排大纲');
-        Books.pushHistory(b, '改档并重排', `第${u.idx + 1}篇 → ${LT.TIERS[k].name}档，标记 ${n} 篇待重跑`);
+        Books.pushHistory(b, '改档并重排', `第${u.idx + 1}篇 → ${LT.TIERS[k].name}档`
+          + (sc2.changed ? `，格子同步为「${({s:'小',m:'中',l:'大'})[k]}」` : '')
+          + `，标记 ${n} 篇待重跑`);
         A.persist(); A.closeSheet(); A.render();
         toast('大纲已作废，从本篇起 ' + n + ' 篇待重跑');
       };
@@ -290,6 +296,8 @@
       root.querySelector('#beatsOk').onclick = () => {
         const n = parseInt(inp.value, 10) || u.beats;
         u.beats = n;
+        /* 格子的建议 beat 数也跟着走 */
+        if (LEngine.syncTierToCell) LEngine.syncTierToCell(b, u);
         const r = LT.capacityCheck(n, u.tier);
         Books.pushHistory(b, '改事件数', `第${u.idx + 1}篇 → ${n} 个事件`);
         A.persist(); A.closeSheet(); A.render();
