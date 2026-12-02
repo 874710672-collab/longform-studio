@@ -1707,6 +1707,53 @@
     });
   }
 
+  /* ================= 档位双向同步 ================= */
+
+  const SIZE_TO_TIER = { '小': 's', '中': 'm', '大': 'l' };
+  const TIER_TO_SIZE = { s: '小', m: '中', l: '大' };
+  /* 各档的建议 beat 数（和 Books.newUnit 的默认一致） */
+  const TIER_BEATS = { s: 2, m: 5, l: 8 };
+
+  /* 找格子对应的单元（主线）。返回 null 表示这一格还没建单元 */
+  function unitOfCellMain(book, cell) {
+    if (!book || !cell) return null;
+    return (book.units || []).find(x =>
+      x.kind === 'main' && (x.gridId === cell.id || (!x.gridId && x.spineAt === cell.step))
+    ) || null;
+  }
+
+  /* 改格子档位时：把档位同步到对应单元
+     返回 { unit, changed, hasContent } —— changed=false 表示没动 */
+  function syncTierFromCell(book, cell) {
+    const u = unitOfCellMain(book, cell);
+    if (!u) return { unit: null, changed: false, hasContent: false };
+    const tier = SIZE_TO_TIER[cell.size] || 'm';
+    const beats = cell.beats || TIER_BEATS[tier] || 5;
+    if (u.tier === tier && u.beats === beats) return { unit: u, changed: false, hasContent: unitHasContent(u) };
+    u.tier = tier;
+    u.beats = beats;
+    u.spineDirty = false;
+    return { unit: u, changed: true, hasContent: unitHasContent(u) };
+  }
+
+  /* 改单元档位时：把档位同步回格子
+     返回 { cell, changed } */
+  function syncTierToCell(book, u) {
+    if (!u || u.kind !== 'main') return { cell: null, changed: false };
+    const cell = (book.spine || []).find(c =>
+      (u.gridId && c.id === u.gridId) || (!u.gridId && c.step === u.spineAt)
+    ) || null;
+    if (!cell) return { cell: null, changed: false };
+    const size = TIER_TO_SIZE[u.tier] || '中';
+    const beats = u.beats || TIER_BEATS[u.tier] || 5;
+    if (cell.size === size && cell.beats === beats) return { cell, changed: false };
+    cell.size = size;
+    cell.beats = beats;
+    return { cell, changed: true };
+  }
+
+  /* 写盘时顺手把卷/阶段等按格数刷新？不需要，这里只管档位 */
+
   /* 按推进表同步单元列表：
      - 格号匹配上的：更新标题 / 档位 / 事件数
      - 已完成的（有任何内容）：只更新标题，不动档位和事件数，避免把写好的内容搞乱
@@ -1945,7 +1992,7 @@
 
   window.LEngine = {
     cw, briefText, docOf, bookDoc, unitDoc, splitParts, outlinePlan,
-    ensureManualDraft, genPartElements, factsBlock, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
+    ensureManualDraft, genPartElements, factsBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
     dueForeshadows, foreshadowOutlineRule, draftFsRule, outlineFsPlan,
     genBookStep, genUnitStep, genPart, autoDraft, joinDraft, splitForPolish, polishInChunks,
     parseCast, parseSpine, parseRelay, applyRelay, parseNewPeople, parseNewWorldRules, fuzzyMatchForeshadow, matchForeshadow, extractFsIds,
