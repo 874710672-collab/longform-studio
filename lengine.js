@@ -1756,11 +1756,30 @@
         report.touched = true;
         return;
       }
-      const byStep = cells.find(c => c.step === u.spineAt && !claimed.has(c.id));
-      if (byStep) {
-        u.gridId = byStep.id;
+      /* 按序号重连：spineAt 必须是有效正整数，且只认「原本就属于它」的格子。
+         注意：不能因为"格号恰好相同"就抢过来——那会把别的单元挤掉。 */
+      if (Number.isInteger(u.spineAt) && u.spineAt > 0 && !u.orphan) {
+        const byStep = cells.find(c => c.step === u.spineAt && !claimed.has(c.id));
+        if (byStep) {
+          u.gridId = byStep.id;
+          u.orphan = false;
+          claimed.add(byStep.id);
+          report.relinked++;
+          report.touched = true;
+        }
+      }
+    });
+
+    /* ===== 1.5 步：孤儿按「标题 == 格子标题」认领，有内容的也算 ===== */
+    mains.forEach(u => {
+      if (!u.orphan) return;
+      if (u.gridId && cellIds.has(u.gridId)) return;
+      const byTitle = cells.filter(c => !claimed.has(c.id) && c.title === u.title);
+      if (byTitle.length === 1) {
+        u.gridId = byTitle[0].id;
+        u.spineAt = byTitle[0].step;
         u.orphan = false;
-        claimed.add(byStep.id);
+        claimed.add(byTitle[0].id);
         report.relinked++;
         report.touched = true;
       }
@@ -1773,6 +1792,22 @@
       let u = (book.units || []).find(x => x.kind === 'main' && x.gridId === c.id);
 
       if (!u) {
+        /* 先看有没有「失联的空单元」可以认领这个格子，避免重复建单元。
+           只认领没有任何内容的（写过的孤儿不能乱配给别的格子） */
+        const freeOrphan = (book.units || []).find(x =>
+          x.kind === 'main' && x.orphan && !x.gridId &&
+          (!unitHasContent(x) || x.title === c.title));
+        if (freeOrphan) {
+          freeOrphan.gridId = c.id;
+          freeOrphan.spineAt = c.step;
+          freeOrphan.orphan = false;
+          freeOrphan.title = freeOrphan.title || c.title;
+          if (!freeOrphan.tier) freeOrphan.tier = tier;
+          if (!freeOrphan.beats) freeOrphan.beats = beats;
+          report.relinked++;
+          report.touched = true;
+          return;
+        }
         const nu = Books.newUnit(book.id, (book.units || []).length, {
           kind: 'main', tier, beats, title: c.title, spineAt: c.step
         });
@@ -1805,16 +1840,31 @@
     (book.units || []).forEach(u => {
       if (u.kind === 'side') return;
       if (!u.gridId || !cellIds.has(u.gridId)) {
+        /* 失联：清掉 gridId 和 spineAt，防止以后「按序号重连」误抢别人的格子 */
+        if (u.gridId && !cellIds.has(u.gridId)) u.gridId = '';
         if (!u.orphan) { u.orphan = true; report.orphaned++; report.touched = true; }
       }
     });
 
     /* ===== 第四步：主线单元按格号排序，篇号与格号对齐 ===== */
     const cellOrder = new Map(cells.map((c, i) => [c.id, i]));
+    /* 孤儿按它当前的 idx 插回原位置，避免全被挤到最后打乱篇号 */
     const sortedMains = (book.units || []).filter(u => u.kind === 'main').sort((a, b) => {
-      const ai = a.gridId && cellOrder.has(a.gridId) ? cellOrder.get(a.gridId) : 9999;
-      const bi = b.gridId && cellOrder.has(b.gridId) ? cellOrder.get(b.gridId) : 9999;
-      if (ai !== bi) return ai - bi;
+      const aHas = a.gridId && cellOrder.has(a.gridId);
+      const bHas = b.gridId && cellOrder.has(b.gridId);
+      if (aHas && bHas) {
+        const ai = cellOrder.get(a.gridId);
+        const bi = cellOrder.get(b.gridId);
+        if (ai !== bi) return ai - bi;
+        return (a.idx || 0) - (b.idx || 0);
+      }
+      /* 都有格子的排前面；孤儿之间、以及孤儿与有格者按 idx 比 */
+      if (aHas !== bHas) {
+        const ai = aHas ? cellOrder.get(a.gridId) : (a.idx || 0);
+        const bi = bHas ? cellOrder.get(b.gridId) : (b.idx || 0);
+        if (ai !== bi) return ai - bi;
+        return aHas ? -1 : 1;
+      }
       return (a.idx || 0) - (b.idx || 0);
     });
     const sides = (book.units || []).filter(u => u.kind !== 'main');
