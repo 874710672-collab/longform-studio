@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v105-tier-sync';
+window.APP_VERSION = 'v106-dual-api';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -96,7 +96,21 @@ window.APP_VERSION = 'v105-tier-sync';
   }
 
   /* ---------- 顶部 ---------- */
+  function syncApiBtn() {
+    const el2 = document.getElementById('apiLbl');
+    const btn = document.getElementById('btnApi');
+    if (!el2 || !btn) return;
+    try {
+      const raw = Store.rawCfg();
+      const sl = raw.slots[raw.active] || {};
+      const name = sl.name || ('接口' + (raw.active + 1));
+      el2.textContent = ' ' + name;
+      btn.title = '当前接口：' + name + '（' + (sl.model || '未填模型') + '）\n点一下切换到另一个';
+    } catch (e) {}
+  }
+
   function renderTop() {
+    syncApiBtn();
     if (view === 'home' || !cur) {
       els.project.textContent = '长篇工坊';
       els.sub.textContent = '选择或新建一本书 · ' + (window.APP_VERSION || '');
@@ -521,10 +535,20 @@ window.APP_VERSION = 'v105-tier-sync';
   /* ---------- 设置 ---------- */
   function renderSettings() {
     const cfg = Store.cfg();
+    const raw = Store.rawCfg();
     const c = el('div', 'card');
     const h = el('h3', '', '接口设置');
-    h.appendChild(el('span', 'tag', '与短篇工坊共用同一份配置'));
+    h.appendChild(el('span', 'tag', '可配置两个接口，随时切换'));
     c.appendChild(h);
+
+    /* ---------- 接口槽位切换 ---------- */
+    let editing = raw.active;   /* 当前正在编辑第几个槽位 */
+    const slotsWrap = el('div', 'slot-tabs');
+
+    const slotCard = el('div', 'slot-card');
+    c.appendChild(slotsWrap);
+    c.appendChild(slotCard);
+
     const mk = (label, val, ph, type) => {
       const f = el('div', 'field');
       f.appendChild(el('label', '', label));
@@ -532,16 +556,114 @@ window.APP_VERSION = 'v105-tier-sync';
       i.type = type || 'text';
       i.value = val || '';
       i.placeholder = ph || '';
-      i.oninput = () => { i.dataset.v = i.value; };
       i.dataset.v = val || '';
-      i.dataset.k = label;
       f.appendChild(i);
       return f;
     };
-    const fUrl = mk('Base URL', cfg.baseUrl, 'https://api.deepseek.com/v1');
-    const fKey = mk('API Key', cfg.apiKey, 'sk-…', 'password');
-    const fModel = mk('模型', cfg.model, 'deepseek-chat');
-    c.appendChild(fUrl); c.appendChild(fKey); c.appendChild(fModel);
+
+    /* 每个槽位的编辑表单 */
+    let curForm = null;
+    function renderSlotForm() {
+      const r = Store.rawCfg();
+      const sl = r.slots[editing] || {};
+      slotCard.innerHTML = '';
+
+      const named = el('div', 'field');
+      named.appendChild(el('label', '', '接口名称（自己起个名，方便区分）'));
+      const ni = el('input');
+      ni.value = sl.name || ('接口' + (editing + 1));
+      ni.placeholder = '接口' + (editing + 1);
+      named.appendChild(ni);
+      slotCard.appendChild(named);
+
+      const fUrl = mk('Base URL', sl.baseUrl, 'https://api.deepseek.com/v1');
+      const fKey = mk('API Key', sl.apiKey, 'sk-…', 'password');
+      const fModel = mk('模型', sl.model, 'deepseek-chat');
+      slotCard.appendChild(fUrl); slotCard.appendChild(fKey); slotCard.appendChild(fModel);
+
+      /* API Key 的"显示/隐藏"按钮（避免截图泄露，默认遮住） */
+      {
+        const inp = fKey.querySelector('input');
+        const lab = fKey.querySelector('label');
+        inp.type = 'password';
+        const toggle = el('button', 'mini eye', '👁');
+        toggle.title = '显示 / 隐藏 API Key';
+        toggle.onclick = () => {
+          inp.type = inp.type === 'password' ? 'text' : 'password';
+          toggle.classList.toggle('on', inp.type === 'text');
+        };
+        lab.appendChild(toggle);
+      }
+
+      /* 槽位操作 */
+      const ops = el('div', 'slot-ops');
+      const useBtn = el('button', 'mini' + (r.active === editing ? ' on' : ''),
+        r.active === editing ? '✓ 正在使用' : '设为当前使用');
+      useBtn.disabled = (r.active === editing);
+      useBtn.onclick = () => {
+        /* 先把表单里的内容存进去，再切换 */
+        commitSlot();
+        Store.setActive(editing);
+        toast('已切换到「' + Store.slotName(editing) + '」');
+        render();
+      };
+      ops.appendChild(useBtn);
+
+      const testBtn = el('button', 'mini', '测试这个');
+      testBtn.onclick = async () => {
+        commitSlot();
+        testBtn.disabled = true; testBtn.textContent = '测试中…';
+        const prevActive = Store.activeSlot();
+        try {
+          Store.setActive(editing);
+          const r2 = await API.testConn();
+          toast('连接正常：' + String(r2).slice(0, 20));
+        } catch (e) {
+          alert('连接失败：' + e.message);
+        }
+        Store.setActive(prevActive);
+        testBtn.disabled = false; testBtn.textContent = '测试这个';
+      };
+      ops.appendChild(testBtn);
+      slotCard.appendChild(ops);
+
+      /* 表单改动即时落到该槽位 */
+      curForm = { ni, fUrl, fKey, fModel };
+    }
+
+    function commitSlot() {
+      if (!curForm) return;
+      Store.setSlot(editing, {
+        name: curForm.ni.value.trim() || ('接口' + (editing + 1)),
+        baseUrl: curForm.fUrl.querySelector('input').value.trim(),
+        apiKey: curForm.fKey.querySelector('input').value.trim(),
+        model: curForm.fModel.querySelector('input').value.trim()
+      });
+    }
+
+    function renderSlotTabs() {
+      slotsWrap.innerHTML = '';
+      const r = Store.rawCfg();
+      r.slots.forEach((sl, i) => {
+        const b = el('button', 'slot-tab' + (editing === i ? ' editing' : '') + (r.active === i ? ' active' : ''));
+        b.appendChild(el('span', 'slot-name', sl.name || ('接口' + (i + 1))));
+        b.appendChild(el('span', 'slot-sub', sl.model || '未填模型'));
+        if (r.active === i) b.appendChild(el('span', 'slot-badge', '使用中'));
+        b.onclick = () => {
+          commitSlot();
+          editing = i;
+          renderSlotTabs();
+          renderSlotForm();
+        };
+        slotsWrap.appendChild(b);
+      });
+    }
+
+    renderSlotTabs();
+    renderSlotForm();
+
+    /* ---------- 公共参数（两个接口共用） ---------- */
+    c.appendChild(el('div', 'hint', '以下参数两个接口共用'));
 
     const tf = el('div', 'field');
     tf.appendChild(el('label', '', '温度'));
@@ -578,10 +700,8 @@ window.APP_VERSION = 'v105-tier-sync';
     const acts = el('div', 'sheet-acts');
     const save = el('button', 'primary-btn', '保存');
     save.onclick = () => {
+      commitSlot();
       const patch = {
-        baseUrl: fUrl.querySelector('input').value.trim(),
-        apiKey: fKey.querySelector('input').value.trim(),
-        model: fModel.querySelector('input').value.trim(),
         temperature: parseFloat(ti.value),
         maxTokens: parseInt(mti.value, 10) || 32000
       };
@@ -591,21 +711,17 @@ window.APP_VERSION = 'v105-tier-sync';
       view = cur ? (cur.units.length ? 'units' : 'book') : 'home';
       render();
     };
-    const test = el('button', 'ghost-btn', '测试连接');
+    const test = el('button', 'ghost-btn', '测试当前使用的');
     test.onclick = async () => {
+      commitSlot();
       test.disabled = true; test.textContent = '测试中…';
       try {
-        Store.setCfg({
-          baseUrl: fUrl.querySelector('input').value.trim(),
-          apiKey: fKey.querySelector('input').value.trim(),
-          model: fModel.querySelector('input').value.trim()
-        });
         const r = await API.testConn();
         toast('连接正常：' + String(r).slice(0, 20));
       } catch (e) {
         alert('连接失败：' + e.message);
       }
-      test.disabled = false; test.textContent = '测试连接';
+      test.disabled = false; test.textContent = '测试当前使用的';
     };
     acts.appendChild(save); acts.appendChild(test);
     c.appendChild(acts);
@@ -793,6 +909,19 @@ window.APP_VERSION = 'v105-tier-sync';
     if (!cur) return;
     view = 'units'; render();
   };
+  /* ⇄ 切换接口：点一下就切到另一个槽位，不用进设置 */
+  $('#btnApi').onclick = () => {
+    const raw = Store.rawCfg();
+    const n = raw.slots.length;
+    if (n < 2) { toast('只有一个接口，去设置里补第二个'); return; }
+    const next = (raw.active + 1) % n;
+    Store.setActive(next);
+    const sl = Store.slots()[next];
+    toast('已切换到「' + (sl.name || ('接口' + (next + 1))) + '」· ' + (sl.model || '未填模型'));
+    renderTop();
+    render();
+  };
+
   $('#btnPrompt').onclick = () => {
     if (window.PROMPTLOG) PROMPTLOG.toggle();
   };
