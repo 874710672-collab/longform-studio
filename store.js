@@ -23,9 +23,92 @@
     catch (e) { console.error(e); return false; }
   }
 
+  /* ---------- 多接口槽位 ----------
+     存储结构：{ slots: [ {name,baseUrl,apiKey,model,...}, ... ], active: 0, 公共参数... }
+     对外 cfg() 仍返回扁平结构（= 当前激活槽位 + 公共参数），
+     这样 API.chat 等所有调用点都不用改。 */
+  const SLOT_KEYS = ['name', 'baseUrl', 'apiKey', 'model'];
+
+  function emptySlot(n) {
+    return Object.assign({}, DEFAULT_CFG, { name: '接口' + n });
+  }
+
+  /* 把旧版扁平配置迁移成 slots 结构 */
+  function migrateCfg(raw) {
+    if (!raw || typeof raw !== 'object') raw = {};
+    if (Array.isArray(raw.slots) && raw.slots.length) {
+      raw.slots.forEach((sl, i) => {
+        if (!sl.name) sl.name = '接口' + (i + 1);
+        ['baseUrl', 'apiKey', 'model'].forEach(k => { if (typeof sl[k] !== 'string') sl[k] = ''; });
+      });
+      if (!Number.isInteger(raw.active) || raw.active < 0 || raw.active >= raw.slots.length) raw.active = 0;
+      return raw;
+    }
+    /* 旧版：所有字段扁平的 */
+    const slot = {
+      name: '接口1',
+      baseUrl: raw.baseUrl || DEFAULT_CFG.baseUrl,
+      apiKey: raw.apiKey || '',
+      model: raw.model || DEFAULT_CFG.model
+    };
+    const rest = Object.assign({}, raw);
+    ['baseUrl', 'apiKey', 'model', 'name'].forEach(k => delete rest[k]);
+    return Object.assign({}, rest, { slots: [slot, emptySlot(2)], active: 0 });
+  }
+
   const Store = {
-    cfg() { return Object.assign({}, DEFAULT_CFG, loadJSON(K_CFG, {})); },
-    setCfg(patch) { const c = Object.assign(this.cfg(), patch); saveJSON(K_CFG, c); return c; },
+    /* 原始配置（带 slots） */
+    rawCfg() { return migrateCfg(loadJSON(K_CFG, {})); },
+
+    /* 对外：扁平配置 = 当前激活槽位 + 公共参数 */
+    cfg() {
+      const raw = this.rawCfg();
+      const slot = raw.slots[raw.active] || raw.slots[0] || {};
+      const out = Object.assign({}, DEFAULT_CFG, raw);
+      delete out.slots; delete out.active;
+      SLOT_KEYS.forEach(k => {
+        if (k === 'name') return;
+        out[k] = slot[k] != null ? slot[k] : DEFAULT_CFG[k];
+      });
+      return out;
+    },
+
+    /* 兼容旧用法：patch 里有 baseUrl/apiKey/model 就写进当前槽位，其余进公共参数 */
+    setCfg(patch) {
+      const raw = this.rawCfg();
+      const slot = raw.slots[raw.active];
+      const common = {};
+      Object.keys(patch || {}).forEach(k => {
+        if (SLOT_KEYS.indexOf(k) >= 0 && k !== 'name') slot[k] = patch[k];
+        else common[k] = patch[k];
+      });
+      Object.assign(raw, common);
+      saveJSON(K_CFG, raw);
+      return this.cfg();
+    },
+
+    /* 槽位操作 */
+    slots() { return this.rawCfg().slots; },
+    activeSlot() { const r = this.rawCfg(); return r.active; },
+    setSlot(i, patch) {
+      const raw = this.rawCfg();
+      if (!raw.slots[i]) return this.cfg();
+      Object.assign(raw.slots[i], patch || {});
+      saveJSON(K_CFG, raw);
+      return this.cfg();
+    },
+    setActive(i) {
+      const raw = this.rawCfg();
+      if (!(i >= 0 && i < raw.slots.length)) return this.cfg();
+      raw.active = i;
+      saveJSON(K_CFG, raw);
+      return this.cfg();
+    },
+    slotName(i) {
+      const raw = this.rawCfg();
+      const s = raw.slots[i];
+      return s ? (s.name || ('接口' + (i + 1))) : '';
+    },
 
     projects() { const l = loadJSON(K_PROJ, []); if (!Array.isArray(l)) return []; l.forEach(migrate); return l; },
     currentId() { return localStorage.getItem(K_CUR) || null; },
