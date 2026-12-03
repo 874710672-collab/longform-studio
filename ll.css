@@ -1437,3 +1437,57 @@ body.dock-hidden #stage,
 .ce-item.on{background:rgba(185,166,255,.20);color:var(--accent2)}
 .ce-item.taken{color:#8a7f80}
 .ce-item.taken:hover{color:#e8837a}
+
+/* ============ 多接口槽位 ============ */
+.slot-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;
+  margin-bottom:12px;
+}
+.slot-tab{
+  position:relative;
+  display:flex;flex-direction:column;gap:2px;
+  padding:9px 12px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  border-radius:10px;
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .12s,background .12s;
+}
+.slot-tab:hover{background:rgba(255,255,255,.035)}
+.slot-tab.editing{border-color:var(--accent);background:rgba(185,166,255,.10)}
+.slot-tab.active{border-color:rgba(127,201,139,.55)}
+.slot-tab.active.editing{border-color:var(--accent)}
+.slot-name{font-size:13px;font-weight:600;color:var(--fg)}
+.slot-sub{
+  font-size:10.5px;color:var(--sub);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.slot-badge{
+  position:absolute;top:6px;right:8px;
+  font-size:9px;padding:1px 5px;border-radius:4px;
+  background:rgba(127,201,139,.20);color:#7fc98b;
+}
+.slot-card{
+  padding:12px;
+  background:rgba(255,255,255,.02);
+  border:1px solid var(--line);
+  border-radius:11px;
+  margin-bottom:14px;
+}
+.slot-ops{
+  display:flex;gap:8px;flex-wrap:wrap;
+  margin-top:4px;
+}
+.slot-ops .mini.on{
+  background:rgba(127,201,139,.18);
+  border-color:rgba(127,201,139,.45);
+  color:#7fc98b;
+}
+.eye{
+  margin-left:6px;
+  padding:0 5px;font-size:11px;line-height:16px;
+  background:transparent;border:1px solid var(--line);border-radius:5px;
+  color:var(--sub);cursor:pointer;
+}
+.eye.on{color:var(--accent2);border-color:rgba(185,166,255,.45)}
