@@ -144,6 +144,15 @@
     ).join('\n');
   }
 
+  /* 已回收的伏笔：交棒单要看到，避免把收过的又写进「回收的伏笔」 */
+  function fsPaidBlock(book) {
+    const paid = (book.foreshadow || []).filter(f => f.status === 'paid');
+    if (!paid.length) return '';
+    return '【已回收的伏笔】（不要再写进「回收的伏笔」）\n' + paid.slice(-20).map(f =>
+      `${f.id}｜${f.desc}`
+    ).join('\n');
+  }
+
   function spineBlocks(book) {
     const spine = book.spine || [];
     if (!spine.length) return { all: '', at: '' };
@@ -920,10 +929,11 @@
     }
 
     if (key === 'relay') {
+      const paidBlk = fsPaidBlock(book);
       const user = LP.fill(P.relay, Object.assign({}, base, {
         idx: u.idx + 1, unitTitle: u.title,
         doc: unitDoc(u, 'polish') || unitDoc(u, 'draft'),
-        fsBlock: fsBlock(book),
+        fsBlock: fsBlock(book) + (paidBlk ? '\n\n' + paidBlk : ''),
         spineAt: spineAtBlock(book, u)
       }));
       return API.chat({ messages: API.buildMessages(P.system, user), onDelta, signal });
@@ -1230,7 +1240,11 @@
       timePlace: timePlace.replace(/^[（(]|[）)]$/g, ''),
       present, changes, itemLines,
       solved: solvedRaw.replace(/^[（(]|[）)]$/g, ''),
-      plants, pays: paysRaw.replace(/^[（(]|[）)]$/g, ''),
+      plants,
+      /* 回收的伏笔：尽量规整成「F01｜描述」每行一条，
+         同时保留原文（解析失败的兜底仍能模糊匹配） */
+      pays: normPays(paysRaw),
+      paysRaw: paysRaw.replace(/^[（(]|[）)]$/g, ''),
       must: must.slice(0, 5),
       opening: openingRaw.replace(/^[（(]|[）)]$/g, '')
     };
@@ -1238,6 +1252,41 @@
 
   /* 伏笔回收的模糊匹配 */
   /* 从文本里提取伏笔编号，规范化成 F01 形式 */
+  /* 把「回收的伏笔」原文规整成每行一条：「F01｜描述」
+     支持的输入形态：
+       F01｜戒指里的纸条
+       F01 戒指里的纸条
+       - F01、戒指里的纸条
+       F01
+       戒指里的纸条（无编号，原样保留一行） */
+  function normPays(raw) {
+    const txt = String(raw || '').replace(/^[（(]|[）)]$/g, '').trim();
+    if (!txt || txt === '无') return '无';
+    const lines = txt
+      .replace(/\r/g, '')
+      .split(/\n|(?=[FfＦ]\s*\d{1,3}\s*[｜|、,，:：\s])/)
+      .map(l => l.trim())
+      .filter(Boolean);
+    const out = [];
+    lines.forEach(l => {
+      if (l === '无') return;
+      const m = l.match(/^[-·\d.、\s]*[FfＦ]\s*(\d{1,3})\s*[｜|、,，:：\s]*\s*([\s\S]*)$/);
+      if (m) {
+        const id = 'F' + String(parseInt(m[1], 10)).padStart(2, '0');
+        /* 描述里去掉开头的分隔符和结尾多出来的分号 */
+        const desc = m[2]
+          .replace(/^[-·、，,：:\s]+/, '')
+          .replace(/[；;，,\s]+$/, '')
+          .trim();
+        out.push(desc ? (id + '｜' + desc) : id);
+      } else {
+        const d = l.replace(/^[-·\d.、\s]+/, '').replace(/[；;，,\s]+$/, '').trim();
+        if (d) out.push(d);
+      }
+    });
+    return out.length ? out.join('\n') : '无';
+  }
+
   function extractFsIds(text) {
     const t = String(text || '');
     const ids = new Set();
@@ -1992,7 +2041,7 @@
 
   window.LEngine = {
     cw, briefText, docOf, bookDoc, unitDoc, splitParts, outlinePlan,
-    ensureManualDraft, genPartElements, factsBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
+    ensureManualDraft, genPartElements, factsBlock, normPays, extractFsIds, fsPaidBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
     dueForeshadows, foreshadowOutlineRule, draftFsRule, outlineFsPlan,
     genBookStep, genUnitStep, genPart, autoDraft, joinDraft, splitForPolish, polishInChunks,
     parseCast, parseSpine, parseRelay, applyRelay, parseNewPeople, parseNewWorldRules, fuzzyMatchForeshadow, matchForeshadow, extractFsIds,
