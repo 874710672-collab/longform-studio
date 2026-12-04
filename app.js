@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v106-dual-api';
+window.APP_VERSION = 'v107-live-edit';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -210,6 +210,10 @@ window.APP_VERSION = 'v106-dual-api';
 
   /* ---------- 主渲染 ---------- */
   function render() {
+    /* 常驻编辑态（单元立意/出场配置/分节大纲/全书各环节）在重绘前强制落盘 */
+    if (window.BOOKUI && BOOKUI.exitLiveEdit) {
+      try { BOOKUI.exitLiveEdit(); } catch (e) {}
+    }
     /* 记下渲染前的视图，单元列表/推进表用它判断是否「刚切入」 */
     window.__prevView = window.__curView || 'home';
     window.__prevStep = window.__curStep || '';
