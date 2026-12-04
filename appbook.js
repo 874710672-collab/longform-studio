@@ -50,7 +50,7 @@
     if (text && !A.busy) {
       const ops = el('div', 'doc-ops');
       const b1 = el('button', 'mini', '手动编辑');
-      b1.onclick = () => toggleEdit(s, pre);
+      b1.onclick = () => toggleEdit(s, pre, (b.id || 'b') + ':' + k);
       ops.appendChild(b1);
       const b2 = el('button', 'mini', '复制');
       b2.onclick = () => copyText(text);
@@ -1321,19 +1321,88 @@
   }
 
 
-  function toggleEdit(s, pre) {
+  /* 折中版编辑：点「手动编辑」后变成看起来像正文的输入区，改动自动保存。
+     · 不产生新版本，只修当前这一版
+     · 换页 / 重新渲染前强制落盘
+     · 再点一次「完成编辑」或离开页面即退出 */
+  let liveEditKey = '';
+  let liveEditFlush = null;
+
+  function exitLiveEdit() {
+    if (liveEditFlush) { try { liveEditFlush(); } catch (e) {} }
+    liveEditFlush = null;
+    liveEditKey = '';
+  }
+
+  function toggleEdit(s, pre, key) {
+    /* 已在编辑 → 退出编辑 */
+    if (liveEditFlush && liveEditKey === (key || '')) {
+      exitLiveEdit();
+      A.render();
+      return;
+    }
+    exitLiveEdit();
+    liveEditKey = key || '';
+
     const ta = el('textarea');
-    ta.className = 'doc-edit';
+    ta.className = 'doc-live';
     ta.value = pre.textContent;
+    ta.placeholder = '直接改，改动自动保存';
+    /* 隐藏原来的操作栏（手动编辑 / 复制 / AI 诊断…），编辑态用下面自己的按钮 */
+    const oldOps = pre.nextElementSibling && pre.nextElementSibling.classList.contains('doc-ops')
+      ? pre.nextElementSibling
+      : (pre.parentElement && pre.parentElement.querySelector('.doc-ops'));
+    if (oldOps) oldOps.style.display = 'none';
+    const original = pre.textContent;
     pre.replaceWith(ta);
-    ta.focus();
-    const done = el('button', 'primary-btn', '保存');
-    done.onclick = () => {
+    if (window.AUTOFIT) AUTOFIT.attach(ta, { min: 200 });
+
+    const commit = () => {
+      if (!s.versions) s.versions = [];
       if (!s.versions[s.sel]) s.versions[s.sel] = { text: '', at: Date.now() };
+      if (s.versions[s.sel].text === ta.value) return;
       s.versions[s.sel].text = ta.value;
-      A.persist(); A.render();
+      s.versions[s.sel].at = Date.now();
+      A.persist();
     };
-    ta.after(done);
+
+    let timer = null;
+    liveEditFlush = () => { clearTimeout(timer); commit(); };
+
+    ta.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(commit, 600);
+      /* 字数实时更新 */
+      const w = ta.parentElement && ta.parentElement.querySelector('.words');
+      if (w && window.LEngine) w.textContent = '共 ' + LEngine.cw(ta.value) + ' 字';
+    });
+    ta.addEventListener('blur', () => { clearTimeout(timer); commit(); });
+
+    /* 底部操作：完成 / 撤销 */
+    const ops = el('div', 'doc-ops');
+    const done = el('button', 'primary-btn mini', '完成编辑');
+    done.onclick = () => {
+      liveEditFlush();
+      liveEditFlush = null; liveEditKey = '';
+      A.render();
+    };
+    const undo = el('button', 'mini', '撤销改动');
+    undo.onclick = () => {
+      if (window.confirm('放弃这次编辑，恢复成进入编辑前的内容？')) {
+        if (!s.versions) s.versions = [];
+        if (!s.versions[s.sel]) s.versions[s.sel] = { text: '', at: Date.now() };
+        s.versions[s.sel].text = original;
+        s.versions[s.sel].at = Date.now();
+        A.persist();
+        liveEditFlush = null; liveEditKey = '';
+        A.render();
+      }
+    };
+    ops.appendChild(done);
+    ops.appendChild(undo);
+    ta.after(ops);
+
+    ta.focus();
   }
 
   function copyText(t) {
@@ -1456,5 +1525,5 @@
     toast('诊断功能待接入，可以先自己读一遍');
   }
 
-  window.BOOKUI = { renderBook, feedbackCard, versionTabs, deleteVersion, toggleEdit, copyText };
+  window.BOOKUI = { exitLiveEdit, renderBook, feedbackCard, versionTabs, deleteVersion, toggleEdit, copyText };
 })();
