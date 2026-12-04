@@ -49,7 +49,7 @@
     if (text && !A.busy) {
       const ops = el('div', 'doc-ops');
       const b1 = el('button', 'mini', '手动编辑');
-      b1.onclick = () => BOOKUI.toggleEdit(s, pre);
+      b1.onclick = () => BOOKUI.toggleEdit(s, pre, u.id + ':' + A.curUnitStep);
       const b2 = el('button', 'mini', '复制');
       b2.onclick = () => BOOKUI.copyText(text);
       ops.appendChild(b1); ops.appendChild(b2);
