@@ -1491,3 +1491,34 @@ body.dock-hidden #stage,
   color:var(--sub);cursor:pointer;
 }
 .eye.on{color:var(--accent2);border-color:rgba(185,166,255,.45)}
+
+/* ============ 章节导出格式选择 ============ */
+.export-card{max-width:520px}
+.exp-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.exp-item{
+  display:flex;flex-direction:column;gap:3px;
+  padding:10px 12px;text-align:left;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  border-radius:10px;
+  cursor:pointer;
+  transition:border-color .12s,background .12s;
+}
+.exp-item:hover{background:rgba(255,255,255,.035)}
+.exp-item.on{
+  border-color:var(--accent);
+  background:rgba(185,166,255,.10);
+}
+.exp-item b{font-size:13px;color:var(--fg);font-weight:600}
+.exp-item span{font-size:11.5px;color:var(--sub);line-height:1.6}
+.exp-preview{
+  max-height:180px;overflow:auto;
+  padding:10px 12px;margin-bottom:12px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  border-radius:9px;
+  font-size:12px;line-height:1.75;
+  color:#c9c6d2;
+  white-space:pre-wrap;
+  word-break:break-word;
+}
