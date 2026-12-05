@@ -277,19 +277,140 @@
   }
 
   /* ---------- 导出 ---------- */
-  function exportBook(b) {
-    const chapters = CHAPTER.list(b);
-    if (!chapters.length) { toast('还没有章节'); return; }
-    const txt = chapters.map((c, i) =>
+
+  /* 把一章正文拆成段落。
+     优先按空行分（标准写法）；如果一个空行都没有，才退回按单换行分
+     （因为有些存法是一段一行、段间没有空行） */
+  function splitParas(body) {
+    const t = String(body || '').replace(/\r/g, '').trim();
+    if (!t) return [];
+    if (/\n\s*\n/.test(t)) {
+      return t.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+    }
+    return t.split(/\n/).map(x => x.trim()).filter(Boolean);
+  }
+
+  /* 排版一：原样保留（章节间空 3 行） */
+  function fmtRaw(chapters) {
+    return chapters.map((c, i) =>
       `${c.title || ('第 ' + (i + 1) + ' 章')}\n\n${c.body || ''}`
     ).join('\n\n\n');
+  }
+
+  /* 排版二：每段首行缩进两字（全角空格）×2 = 视觉两个汉字宽 + 段间空一行 */
+  function fmtIndent(chapters) {
+    const INDENT = '\u3000\u3000';   /* 全角空格 × 2，正好两个汉字宽 */
+    return chapters.map((c, i) => {
+      const title = c.title || ('第 ' + (i + 1) + ' 章');
+      const paras = splitParas(c.body).map(p => INDENT + p);
+      return title + '\n\n' + paras.join('\n\n');
+    }).join('\n\n\n');
+  }
+
+  /* 排版三：只有段间空行，不缩进 */
+  function fmtSpacing(chapters) {
+    return chapters.map((c, i) => {
+      const title = c.title || ('第 ' + (i + 1) + ' 章');
+      const paras = splitParas(c.body);
+      return title + '\n\n' + paras.join('\n\n');
+    }).join('\n\n\n');
+  }
+
+  function doExport(b, mode) {
+    const chapters = CHAPTER.list(b);
+    let txt = '';
+    let label = '';
+    if (mode === 'indent') { txt = fmtIndent(chapters); label = '缩进排版'; }
+    else if (mode === 'spacing') { txt = fmtSpacing(chapters); label = '段距排版'; }
+    else { txt = fmtRaw(chapters); label = '原样'; }
     if (navigator.clipboard) {
       navigator.clipboard.writeText(txt)
-        .then(() => toast('已复制 ' + chapters.length + ' 章，共 ' + LEngine.cw(txt) + ' 字'),
+        .then(() => toast(`已复制 ${chapters.length} 章（${label}），共 ${LEngine.cw(txt)} 字`),
               () => toast('复制失败'));
     } else {
       toast('复制失败');
     }
+  }
+
+  /* 导出前选格式 */
+  function exportBook(b) {
+    const chapters = CHAPTER.list(b);
+    if (!chapters.length) { toast('还没有章节'); return; }
+
+    const host = document.createElement('div');
+    host.className = 'mat-confirm-back';
+    host.innerHTML =
+      '<div class="mat-confirm-card export-card">'
+      + '<h2>导出 ' + chapters.length + ' 章<button class="close">×</button></h2>'
+      + '<div class="hint">选择排版格式，然后复制到剪贴板。</div>'
+      + '<div class="exp-list">'
+      + '<button class="exp-item" data-m="raw">'
+      +   '<b>原样</b><span>完全保留现有换行，章节之间空 3 行</span></button>'
+      + '<button class="exp-item" data-m="indent">'
+      +   '<b>首行缩进 + 段间空行</b><span>每段开头缩进两个汉字宽，段落之间空一行</span></button>'
+      + '<button class="exp-item" data-m="spacing">'
+      +   '<b>只加段间空行</b><span>不缩进，只在段落之间空一行</span></button>'
+      + '</div>'
+      + '<div class="exp-preview" id="expPrev"></div>'
+      + '<div class="sheet-acts">'
+      + '<button class="ghost-btn" id="expCancel">取消</button>'
+      + '<button class="primary-btn" id="expGo">复制到剪贴板</button>'
+      + '</div>'
+      + '</div>';
+    document.body.appendChild(host);
+
+    const prev = host.querySelector('#expPrev');
+    const showPreview = (mode) => {
+      const list = sysPreview(chapters, mode);
+      prev.textContent = list;
+    };
+    /* 预览只取第一章前 3 段 */
+    function sysPreview(list, mode) {
+      const c = list[0];
+      const title = c.title || '第 1 章';
+      const paras = splitParas(c.body).slice(0, 3);
+      if (!paras.length) return '（第一章还没有内容）';
+      if (mode === 'indent') {
+        return title + '\n\n' + paras.map(p => '\u3000\u3000' + p).join('\n\n');
+      }
+      if (mode === 'spacing') {
+        return title + '\n\n' + paras.join('\n\n');
+      }
+      /* 原样：真的照抄，不加工（和导出逻辑一致） */
+      return title + '\n\n' + String(c.body || '');
+    }
+
+    const items = host.querySelectorAll('.exp-item');
+    items.forEach(b2 => {
+      b2.onclick = () => {
+        items.forEach(x => x.classList.remove('on'));
+        b2.classList.add('on');
+        showPreview(b2.dataset.m);
+      };
+    });
+    /* 默认高亮"缩进"，因为多数人导出是为了排版 */
+    items[1].classList.add('on');
+    showPreview('indent');
+
+    const closeIt = () => host.remove();
+    host.querySelector('.close').onclick = closeIt;
+    host.querySelector('#expCancel').onclick = closeIt;
+    host.onclick = (e) => { if (e.target === host) closeIt(); };
+
+    let pick = 'indent';
+    host.querySelector('#expGo').onclick = () => {
+      doExport(b, pick);
+      closeIt();
+    };
+
+    host.querySelectorAll('.exp-item').forEach(b2 => {
+      b2.addEventListener('click', () => {
+        items.forEach(x => x.classList.remove('on'));
+        b2.classList.add('on');
+        pick = b2.dataset.m;
+        showPreview(pick);
+      });
+    });
   }
 
   window.CHAPTERUI = { renderChapter };
