@@ -1584,3 +1584,30 @@ body.dock-hidden #stage,
   border-color:rgba(255,171,94,.30);
   background:rgba(255,171,94,.045);
 }
+
+/* 文风规则：生效开关 */
+.st-on{
+  flex:0 0 auto;
+  width:28px;height:28px;
+  display:grid;place-items:center;
+  font-size:13px;line-height:1;
+  color:var(--sub);
+  background:transparent;
+  border:1px solid var(--line);
+  border-radius:7px;
+  cursor:pointer;
+  transition:color .12s,border-color .12s,background .12s;
+}
+.st-on:hover{color:#7fc98b;border-color:rgba(127,201,139,.45)}
+.st-on.on{
+  color:#7fc98b;
+  border-color:rgba(127,201,139,.55);
+  background:rgba(127,201,139,.12);
+}
+/* 关闭的规则：整行变淡 */
+.st-row.disabled .st-input{
+  opacity:.5;
+  background:transparent;
+  border-style:dashed;
+}
+.st-row.disabled .st-pin{opacity:.55}
