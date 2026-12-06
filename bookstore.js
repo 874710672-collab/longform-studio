@@ -117,7 +117,7 @@
       target: 380000,
       createdAt: Date.now(),
       updatedAt: Date.now(),
-      brief: { genre: '', tags: '', idea: '', pov: '第三人称', style: '', avoid: '' },
+      brief: { genre: '', tags: '', idea: '', pov: '第三人称', avoid: '' },
       facts: { people: [], world: [], items: [], anchors: [] },
       spine: [],
       stages: [],               // 三级推进（固定 3 个）
