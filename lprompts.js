@@ -549,6 +549,8 @@
     const saved = (window.Store && window.Store.cfg().styleRules);
     if (Array.isArray(saved) && saved.length) {
       return saved
+        /* 对象结构：enabled === false 的不进提示词 */
+        .filter(x => !(x && typeof x === 'object') || x.enabled !== false)
         .map(x => (x && typeof x === 'object') ? String(x.text || '') : String(x || ''))
         .map(x => x.trim())
         .filter(Boolean);
