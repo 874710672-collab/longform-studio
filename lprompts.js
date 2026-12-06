@@ -233,14 +233,8 @@
 要求：
 1. 只输出这一节的正文，不要标题编号说明，不要任何解释；
 2. 严格按大纲的 beat 写，可以增细节但不能改剧情走向；
-3. 段落短，3-5 行一段，多用对白推进，少写景物；
-4. 不使用「不禁」「不由得」「心中一颤」「宛如」「仿佛」这类俗套词；
-5. 不要总结升华，不要用「他知道，从今往后……」这种收束句；
-6. 结尾停在具体动作或一句对白上，留钩子；
-7. 字数达到目标 ±15% 即可；
-8. 严格按设定里每个人物的性别写人称：男用"他"、女用"她"，不许写混；
-9. 不许出现事实表里没有的人名，需要路人就用"司机""护士"这类称呼；
-10. {{fsDutyRule}}
+{{styleRules}}
+{{tailRules}}
 
 {{feedback}}`,
 
@@ -540,6 +534,54 @@
 【一句话判断】这一格够不够写一篇 {{words}} 字的短篇（够/要扩/要并到下一格）`
   };
 
+  /* 正文默认的「文风规则」：作者可以增删改，也可以一键恢复 */
+  const DEFAULT_STYLE_RULES = [
+    '段落短，3-5 行一段，多用对白推进，少写景物；',
+    '不使用「不禁」「不由得」「心中一颤」「宛如」「仿佛」这类俗套词；',
+    '不要总结升华，不要用「他知道，从今往后……」这种收束句；'
+  ];
+
+  /* 从配置里取作者自定义的文风规则（数组）；没配过就用默认三条 */
+  function styleRules() {
+    const saved = (window.Store && window.Store.cfg().styleRules);
+    if (Array.isArray(saved) && saved.length) {
+      return saved.map(x => String(x || '').trim()).filter(Boolean);
+    }
+    return DEFAULT_STYLE_RULES.slice();
+  }
+
+  /* 拼成提示词里的编号行，从 startNo 开始编号 */
+  function styleRulesBlock(startNo) {
+    const list = styleRules();
+    let n = startNo || 3;
+    return list.map(r => {
+      const body = /[；;。.]\s*$/.test(r) ? r : (r + '；');
+      return (n++) + '. ' + body;
+    }).join('\n');
+  }
+
+  /* 文风规则之后的那几条固定要求，编号接着文风规则往下排 */
+  const TAIL_RULES = [
+    '结尾停在具体动作或一句对白上，留钩子',
+    '字数达到目标 ±15% 即可',
+    '严格按设定里每个人物的性别写人称：男用"他"、女用"她"，不许写混',
+    '不许出现事实表里没有的人名，需要路人就用"司机""护士"这类称呼'
+  ];
+
+  function tailRulesBlock(styleCount, fsDutyRule) {
+    let n = 3 + (styleCount || 0);
+    const lines = TAIL_RULES.map(r => (n++) + '. ' + r + '；');
+    /* 伏笔任务那句不带句号，保持原样 */
+    /* fsDutyRule 可能自带「7. 」这种编号，剥掉再用（这里由我们统一编号） */
+    const duty = (fsDutyRule && String(fsDutyRule).trim())
+      ? String(fsDutyRule).trim()
+          .replace(/^\s*\d+\s*[.、)．]\s*/, '')
+          .replace(/[；;。]$/, '')
+      : '本节没有伏笔任务，正常推进即可';
+    lines.push((n++) + '. ' + duty + '。');
+    return lines.join('\n');
+  }
+
   function get() {
     const saved = (window.Store && window.Store.cfg().prompts) || {};
     const out = {};
@@ -561,5 +603,6 @@
     return s;
   }
 
-  window.LP = { DEFAULTS, get, fill };
+  window.LP = { DEFAULTS, get, fill, DEFAULT_STYLE_RULES, styleRules, styleRulesBlock,
+    TAIL_RULES, tailRulesBlock };
 })();
