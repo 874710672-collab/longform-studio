@@ -1522,3 +1522,41 @@ body.dock-hidden #stage,
   white-space:pre-wrap;
   word-break:break-word;
 }
+
+/* ============ 文风规则弹窗 ============ */
+.style-card{max-width:560px}
+.style-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.st-row{
+  display:flex;align-items:flex-start;gap:8px;
+}
+.st-input{
+  flex:1 1 auto;
+  min-height:52px;
+  padding:9px 11px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  border-radius:9px;
+  font-family:inherit;
+  font-size:13px;
+  line-height:1.7;
+  color:var(--txt);
+  resize:vertical;
+}
+.st-input:focus{
+  outline:none;
+  border-color:var(--accent);
+  background:rgba(185,166,255,.05);
+}
+.st-del{
+  flex:0 0 auto;
+  width:28px;height:28px;
+  display:grid;place-items:center;
+  color:#e8837a;
+  border-radius:7px;
+}
+.st-del:hover{background:rgba(232,131,122,.16)}
+.style-add{
+  width:100%;
+  margin-bottom:12px;
+  border-style:dashed;
+}
