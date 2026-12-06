@@ -995,6 +995,8 @@
       thisPartFs: thisPartFsBlock(fsPlan, idx),
       fsDutyRule: draftFsRule(fsPlan[idx] || [], dueForeshadows(book, u)),
       partTitle, partWords,
+      styleRules: LP.styleRulesBlock(3),
+      tailRules: LP.tailRulesBlock(LP.styleRules().length, draftFsRule(fsPlan[idx] || [], dueForeshadows(book, u))),
       feedback: feedbackOf(d)
     });
     /* 原样留存这次真正发出去的指令（不整理、不解析） */
