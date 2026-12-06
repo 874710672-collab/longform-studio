@@ -541,11 +541,15 @@
     '不要总结升华，不要用「他知道，从今往后……」这种收束句；'
   ];
 
-  /* 从配置里取作者自定义的文风规则（数组）；没配过就用默认三条 */
+  /* 从配置里取作者自定义的文风规则；没配过就用默认三条。
+     配置里既可能是字符串数组（老数据），也可能是 {text,pinned} 对象数组。 */
   function styleRules() {
     const saved = (window.Store && window.Store.cfg().styleRules);
     if (Array.isArray(saved) && saved.length) {
-      return saved.map(x => String(x || '').trim()).filter(Boolean);
+      return saved
+        .map(x => (x && typeof x === 'object') ? String(x.text || '') : String(x || ''))
+        .map(x => x.trim())
+        .filter(Boolean);
     }
     return DEFAULT_STYLE_RULES.slice();
   }
