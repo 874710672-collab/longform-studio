@@ -1040,10 +1040,8 @@
 
     body.appendChild(mk('idea', '核心想法（越具体越好）', '例：一个替人处理遗物的年轻人，发现父亲也在一个没拆封的纸箱里', true, 3));
 
-    const g2 = el('div', 'grid2');
-    g2.appendChild(mk('style', '文风要求', '冷峻、对话多、少景物…', true));
-    g2.appendChild(mk('avoid', '不要写的', '不要金手指、不要大团圆…', true));
-    body.appendChild(g2);
+    /* 文风要求已搬到顶栏「✍ 文风」里统一管理，这里不再重复 */
+    body.appendChild(mk('avoid', '不要写的', '不要金手指、不要大团圆…', true));
 
   /* ============ 规划对照表（字数 · 格数 · 卷数 · 三级推进） ============ */
   function planRow(target) {
