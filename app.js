@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v109-export-fmt';
+window.APP_VERSION = 'v111-style-rules';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -924,6 +924,10 @@ window.APP_VERSION = 'v109-export-fmt';
     toast('已切换到「' + (sl.name || ('接口' + (next + 1))) + '」· ' + (sl.model || '未填模型'));
     renderTop();
     render();
+  };
+
+  $('#btnStyle').onclick = () => {
+    if (window.STYLEUI) STYLEUI.open();
   };
 
   $('#btnPrompt').onclick = () => {
