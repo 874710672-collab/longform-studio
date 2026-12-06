@@ -1560,3 +1560,27 @@ body.dock-hidden #stage,
   margin-bottom:12px;
   border-style:dashed;
 }
+
+/* 文风规则：锁定星标 */
+.st-pin{
+  flex:0 0 auto;
+  width:28px;height:28px;
+  display:grid;place-items:center;
+  font-size:14px;line-height:1;
+  color:var(--sub);
+  background:transparent;
+  border:1px solid var(--line);
+  border-radius:7px;
+  cursor:pointer;
+  transition:color .12s,border-color .12s,background .12s;
+}
+.st-pin:hover{color:var(--accent2);border-color:rgba(185,166,255,.45)}
+.st-pin.on{
+  color:#ffc993;
+  border-color:rgba(255,171,94,.55);
+  background:rgba(255,171,94,.12);
+}
+.st-row.pinned .st-input{
+  border-color:rgba(255,171,94,.30);
+  background:rgba(255,171,94,.045);
+}
