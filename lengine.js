@@ -15,7 +15,6 @@
     if (b.tags) L.push('标签：' + b.tags);
     if (b.idea) L.push('我的想法：' + b.idea);
     if (b.pov) L.push('人称视角：' + b.pov);
-    if (b.style) L.push('文风要求：' + b.style);
     if (b.avoid) L.push('不要写的：' + b.avoid);
     return L.join('\n');
   }
