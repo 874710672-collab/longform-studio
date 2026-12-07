@@ -1611,3 +1611,52 @@ body.dock-hidden #stage,
   border-style:dashed;
 }
 .st-row.disabled .st-pin{opacity:.55}
+
+/* ============ 弹窗高度自适应（内容多时可滚动，按钮永远可见） ============ */
+.mat-confirm-back{
+  overflow:auto;
+  align-items:center;
+}
+.mat-confirm-card{
+  max-height:calc(100vh - 36px);
+  display:flex;
+  flex-direction:column;
+}
+/* 弹窗内的可滚动区：列表、预览 */
+.mat-confirm-card > .style-list,
+.mat-confirm-card > .exp-preview,
+.mat-confirm-card > .ce-list{
+  flex:0 1 auto;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+}
+/* 标题固定 */
+.mat-confirm-card > h2{flex:0 0 auto;margin-bottom:8px}
+/* 提示文字固定，但太长了也允许收缩 */
+.mat-confirm-card > .hint{flex:0 0 auto}
+/* 底部按钮固定 */
+.mat-confirm-card > .sheet-acts{
+  flex:0 0 auto;
+  margin-top:auto;
+  padding-top:10px;
+  border-top:1px solid var(--line);
+}
+
+/* 文风弹窗专门调：列表更大，预览可小 */
+.style-card{max-width:560px}
+.style-card > .style-list{
+  max-height:min(46vh, 360px);
+  min-height:80px;
+}
+.style-card > .exp-preview{
+  max-height:min(24vh, 180px);
+  margin-bottom:10px;
+}
+.style-card > .style-add{flex:0 0 auto}
+
+/* 小屏（手机）进一步压缩 */
+@media (max-height:700px){
+  .style-card > .style-list{max-height:38vh}
+  .style-card > .exp-preview{max-height:18vh}
+}
