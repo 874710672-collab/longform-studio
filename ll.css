@@ -1660,3 +1660,24 @@ body.dock-hidden #stage,
   .style-card > .style-list{max-height:38vh}
   .style-card > .exp-preview{max-height:18vh}
 }
+
+/* 素材框：章节查看按钮 */
+.mat-ch{
+  font-size:10.5px;padding:2px 7px;border-radius:6px;
+  background:rgba(160,200,140,.10);color:#b6d8a2;
+  border:1px solid rgba(160,200,140,.26);white-space:nowrap;
+  cursor:pointer;
+}
+.mat-ch:hover{background:rgba(160,200,140,.22)}
+/* off = 未激活（变暗）；on = 正在查看 */
+.mat-ch.off{
+  background:rgba(255,255,255,.05);
+  border-color:rgba(255,255,255,.12);
+  color:var(--sub);
+}
+.mat-ch.on{
+  background:rgba(160,200,140,.24);
+  border-color:rgba(160,200,140,.55);
+  color:#d3ecc4;
+}
+.mat-ch:disabled{opacity:.38;cursor:default}
