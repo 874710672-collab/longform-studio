@@ -21,6 +21,7 @@
   /* 当前单元/节的上下文 */
   let curBook = null, curUnit = null, curIdx = 0;
   /* 当前查看的是「素材」还是「AI稿」 */
+  /* 三种模式：mat（素材）/ ai（AI稿）/ ch（章节） */
   let viewMode = 'mat';
   /* 两个模式各自记住上次停留的版本（切换回来时还原） */
   let matSelMemo = 0;
@@ -81,6 +82,10 @@
     aiBtn.id = 'matAi';
     aiBtn.title = '切换查看 AI 生成的稿子';
     head.appendChild(aiBtn);
+    const chBtn = el('button', 'mat-ch', '章节');
+    chBtn.id = 'matCh';
+    chBtn.title = '查看章节功能里最新一章的内容';
+    head.appendChild(chBtn);
     const fold = el('button', 'mat-fold', '▾');
     fold.id = 'matFold';
     fold.title = '折叠/展开';
@@ -100,6 +105,7 @@
 
     const foot = el('div', 'mat-foot');
     const saveTip = el('span', 'mat-tip', '编辑即自动保存');
+    saveTip.id = 'matTip';
     foot.appendChild(saveTip);
     const copy = el('button', 'mini', '复制');
     copy.id = 'matCopy';
@@ -129,8 +135,20 @@
 
     /* 没有素材时，「AI稿」按钮依然要能看 AI 正文稿 */
     const showAi = (viewMode === 'ai') && aiTotal > 0;
+    const showCh = viewMode === 'ch';
 
-    if (showAi) {
+    if (showCh) {
+      const ch = latestChapter();
+      if (ch) {
+        ta.value = String(ch.body || '');
+        title.textContent = '章节 · ' + (ch.title || '未命名');
+      } else {
+        ta.value = '';
+        title.textContent = '章节 · 还没有章节';
+      }
+      ta.readOnly = true;
+      ta.disabled = false;
+    } else if (showAi) {
       ta.value = aiText(aiIdx[aiSel]) || '';
       ta.readOnly = true;
       ta.disabled = false;
@@ -153,9 +171,9 @@
       ? ('素材 ' + ((p.matSel >= 0 ? p.matSel : 0) + 1) + '/' + p.materials.length)
       : '素材 0/0';
     ver.classList.toggle('multi', hasMat && p.materials.length > 1);
-    ver.classList.toggle('off', viewMode === 'ai');
-    ver.classList.toggle('on', viewMode !== 'ai');
-    ver.disabled = !hasMat && aiTotal === 0;
+    ver.classList.toggle('off', viewMode !== 'mat');
+    ver.classList.toggle('on', viewMode === 'mat');
+    ver.disabled = !hasMat;
 
     const aiBtn = box.querySelector('#matAi');
     if (aiBtn) {
@@ -165,6 +183,46 @@
       aiBtn.classList.toggle('on', viewMode === 'ai');
       aiBtn.disabled = aiTotal === 0;
     }
+
+    /* 底部提示：随模式变化 */
+    const tip = box.querySelector('#matTip');
+    if (tip) {
+      if (showCh) tip.textContent = '只读 · 编辑请到「章节」页';
+      else if (showAi) tip.textContent = '只读 · 编辑请切到「稿 N」';
+      else tip.textContent = '编辑即自动保存';
+    }
+
+    /* 章节按钮：始终可点，显示有没有章节 */
+    const chBtn = box.querySelector('#matCh');
+    if (chBtn) {
+      const list = chapters();
+      const ch = latestChapter();
+      chBtn.textContent = ch
+        ? ('章节 ' + list.length)
+        : '章节';
+      chBtn.title = ch
+        ? ('查看最新一章：' + (ch.title || '未命名') + '（只读）')
+        : '章节功能里还没有任何章节';
+      chBtn.classList.toggle('off', viewMode !== 'ch');
+      chBtn.classList.toggle('on', viewMode === 'ch');
+      chBtn.disabled = !list.length && viewMode !== 'ch';
+    }
+  }
+
+  /* ---------- 章节：取最新一章（只读查看） ---------- */
+  function chapters() {
+    try {
+      const b = (window.APP && APP.cur) ? APP.cur : null;
+      if (!b || !window.CHAPTER) return [];
+      return CHAPTER.list(b) || [];
+    } catch (e) { return []; }
+  }
+
+  function latestChapter() {
+    const list = chapters();
+    if (!list.length) return null;
+    /* 「最新一章」= 章节列表里的最后一章；若下方有 sel 则优先，但这里按需求取最新 */
+    return list[list.length - 1];
   }
 
   /* 这一节里所有 AI 稿的索引（versions 中非人工的） */
@@ -382,12 +440,13 @@
     /* 删除当前素材（二次确认）；AI 稿模式下不允许删 */
     box.querySelector('#matDel').onclick = () => {
       if (viewMode === 'ai') { toast('AI稿请到「稿 N」里管理'); return; }
+      if (viewMode === 'ch') { toast('章节内容请到「章节」页里管理'); return; }
       deleteCurrent();
     };
 
     /* 素材按钮：当前在 AI 稿模式就切回素材；否则弹版本菜单 */
     box.querySelector('#matVer').onclick = () => {
-      if (viewMode === 'ai') {
+      if (viewMode === 'ai' || viewMode === 'ch') {
         viewMode = 'mat';
         /* 还原上次停留的素材版本 */
         const p = curMatHolder();
@@ -417,6 +476,20 @@
       openAiMenu(list);
     };
 
+    /* 章节按钮：切到章节模式 / 已在章节模式则提示 */
+    box.querySelector('#matCh').onclick = () => {
+      const list = chapters();
+      if (!list.length) { toast('章节功能里还没有章节'); return; }
+      if (viewMode === 'ch') {
+        const ch = latestChapter();
+        toast('正在看最新一章：' + (ch && ch.title ? ch.title : '未命名'));
+        return;
+      }
+      /* 记下之前的模式，方便切回去 */
+      viewMode = 'ch';
+      paint();
+    };
+
     /* 复制 */
     box.querySelector('#matCopy').onclick = () => {
       const t = ta.value || '';
@@ -429,7 +502,7 @@
     /* 编辑即保存 */
     let timer = null;
     ta.addEventListener('input', () => {
-      if (viewMode === 'ai') return;   /* AI 稿只读 */
+      if (viewMode === 'ai' || viewMode === 'ch') return;   /* AI 稿 / 章节只读 */
       clearTimeout(timer);
       timer = setTimeout(() => {
         const p = curMatHolder();
