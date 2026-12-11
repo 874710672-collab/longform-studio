@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v118-mat-chapter';
+window.APP_VERSION = 'v122-indexeddb';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -16,8 +16,7 @@ window.APP_VERSION = 'v118-mat-chapter';
     bElements: $('#btnElements'), bBook: $('#btnBook'), bFacts: $('#btnFacts'), bAudit: $('#btnAudit'), bFb: $('#btnFb'), bChapter: $('#btnChapter'), bGrid: $('#btnGrid')
   };
 
-  let cur = Books.current();
-  if (cur) cur = Books.migrateBook(cur);
+  let cur = null;   /* 实际在 boot() 里等存储就绪后再取 */
   const app = { streamEl: null };
   let busy = null;
   let view = 'home';           // home | book | units | unit | settings
@@ -778,7 +777,7 @@ window.APP_VERSION = 'v118-mat-chapter';
   function storageCard() {
     const c = el('div', 'card');
     const h = el('h3', '', '存储');
-    h.appendChild(el('span', 'tag', 'localStorage'));
+    h.appendChild(el('span', 'tag', window.IDB ? IDB.using() : 'localStorage'));
     c.appendChild(h);
 
     const box = el('div', 'st-box');
@@ -793,12 +792,16 @@ window.APP_VERSION = 'v118-mat-chapter';
         const usage = est ? est.usage : null;
         const quota = est ? est.quota : null;
 
-        /* 本应用实际占用（算 localStorage 的所有键） */
+        /* 本应用实际占用 */
         let own = 0;
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          const v = localStorage.getItem(k) || '';
-          own += (k.length + v.length) * 2;   // UTF-16 估算
+        if (window.IDB && IDB.usage) {
+          own = IDB.usage().bytes;
+        } else {
+          for (let i = 0; i < IDB.length(); i++) {
+            const k = IDB.key(i);
+            const v = IDB.getItem(k) || '';
+            own += (k.length + v.length) * 2;
+          }
         }
 
         const fmt = (b) => {
@@ -816,6 +819,7 @@ window.APP_VERSION = 'v118-mat-chapter';
           return r;
         };
 
+        box.appendChild(row('存储后端', (window.IDB ? (IDB.using() === 'indexeddb' ? 'IndexedDB（大容量）' : 'localStorage（5MB 限制）') : 'localStorage')));
         box.appendChild(row('本应用占用', fmt(own)));
         if (usage != null) box.appendChild(row('该站点已用', fmt(usage)));
         if (quota != null) box.appendChild(row('可用配额', fmt(quota)));
@@ -855,6 +859,34 @@ window.APP_VERSION = 'v118-mat-chapter';
           pRow.appendChild(btn);
         }
         box.appendChild(pRow);
+
+        /* 迁移完成后，localStorage 里的旧数据可以清掉腾出 5MB */
+        if (window.IDB && IDB.using() === 'indexeddb') {
+          let lsCount = 0, lsChars = 0;
+          try {
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              lsChars += k.length + (localStorage.getItem(k) || '').length;
+              lsCount++;
+            }
+          } catch (e) {}
+          if (lsCount) {
+            const strip = el('div', 'st-box');
+            strip.appendChild(el('div', 'hint',
+              '数据已经搬到 IndexedDB，localStorage 里还留着一份旧副本（'
+              + lsCount + ' 个键，约 ' + Math.round(lsChars * 2 / 1024) + ' KB）。'
+              + '确认新数据正常后可以清掉，腾出 5MB 空间。'));
+            const del = el('button', 'ghost-btn wide', '清理 localStorage 旧数据');
+            del.onclick = () => {
+              if (!confirm('删除 localStorage 里的旧副本？\n\n数据已经在 IndexedDB 里，删掉不会丢失。')) return;
+              try { localStorage.clear(); } catch (e) {}
+              toast('已清理 localStorage');
+              refresh();
+            };
+            strip.appendChild(del);
+            box.appendChild(strip);
+          }
+        }
 
         /* 分节版本统计与全书去重 */
         if (cur) {
@@ -1008,8 +1040,19 @@ window.APP_VERSION = 'v118-mat-chapter';
     curUnit, docOf, setStream, endStream, persist, fmtTime, openBook, nextUnitStep, syncCur
   };
 
-  /* 启动渲染 */
-  render();
+  /* 启动：等存储层就绪（IndexedDB 预载）再渲染 */
+  function boot() {
+    try {
+      cur = Books.current();
+      if (cur) cur = Books.migrateBook(cur);
+    } catch (e) {}
+    render();
+  }
+  if (window.IDB && IDB.init) {
+    IDB.init().then(boot).catch(boot);
+  } else {
+    boot();
+  }
   /* 不再注册 Service Worker：它会把旧 JS 缓存住，导致更新后功能不生效。
      GitHub Pages 本身就够快，离线能力不值得为此牺牲更新可靠性。 */
   if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
