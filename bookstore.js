@@ -6,10 +6,10 @@
   const K_UNIT = 'll_unit_v1';   // 当前查看的单元
 
   function loadJSON(k, d) {
-    try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : d; } catch (e) { return d; }
+    try { const s = IDB.getItem(k); return s ? JSON.parse(s) : d; } catch (e) { return d; }
   }
   function saveJSON(k, v) {
-    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+    try { IDB.setItem(k, JSON.stringify(v)); return true; }
     catch (e) { console.error(e); return false; }
   }
   function uid(p) { return (p || 'u') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -196,8 +196,8 @@
       l.forEach(migrateBook);
       return l;
     },
-    currentId() { return localStorage.getItem(K_CUR) || null; },
-    setCurrent(id) { localStorage.setItem(K_CUR, id); },
+    currentId() { return IDB.getItem(K_CUR) || null; },
+    setCurrent(id) { IDB.setItem(K_CUR, id); },
     get(id) {
       const b = this.all().find(x => x.id === id);
       return b ? migrateBook(b) : null;
@@ -214,7 +214,7 @@
       const list = this.all().filter(b => b.id !== id);
       saveJSON(K_BOOKS, list);
       if (this.currentId() === id) {
-        if (list[0]) this.setCurrent(list[0].id); else localStorage.removeItem(K_CUR);
+        if (list[0]) this.setCurrent(list[0].id); else IDB.removeItem(K_CUR);
       }
     },
     /* 当前单元 */
@@ -222,8 +222,8 @@
       if (!b) return null;
       return b.units.find(u => u.id === b.unitId) || null;
     },
-    saveUnitId(id) { localStorage.setItem(K_UNIT, id || ''); },
-    lastUnitId() { return localStorage.getItem(K_UNIT) || ''; },
+    saveUnitId(id) { IDB.setItem(K_UNIT, id || ''); },
+    lastUnitId() { return IDB.getItem(K_UNIT) || ''; },
 
     newBook, newUnit, migrateBook, migrateUnit, uid,
     pushHistory(b, action, detail) {
