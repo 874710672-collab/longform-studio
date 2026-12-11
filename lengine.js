@@ -1005,13 +1005,50 @@
     return API.chat({ messages: API.buildMessages(P.system, user), onDelta, signal });
   }
 
+  /* 校验一次生成结果是否可用。
+     返回 { ok, reason, chars }
+       · 空 / 只有空白 → 不可用
+       · 被 length 截断 → 不可用（残缺内容会污染正文）
+       · 字数不到目标 20% → 不可用（多半是中途断了） */
+  function checkPartOutput(text, targetWords) {
+    const t = String(text || '').trim();
+    const chars = cw(t);
+    if (!t) return { ok: false, reason: '返回为空（模型可能把预算花在思考上，或接口没给正文）', chars: 0 };
+    if (window.__lastTruncated) return { ok: false, reason: '输出被截断（达到 max_tokens 上限）', chars };
+    const target = targetWords || 0;
+    if (target > 0 && chars < target * 0.2) {
+      return { ok: false, reason: '字数只有 ' + chars + '，远低于目标 ' + target + '（可能中途断了）', chars };
+    }
+    return { ok: true, reason: '', chars };
+  }
+
+  /* 带校验与重试的正文生成 */
+  async function genPartSafe(book, u, idx, onDelta, signal, opts) {
+    const o = opts || {};
+    const attempts = o.attempts || 2;
+    const plan = outlinePlan(unitDoc(u, 'outline'));
+    const t = tierOf(u);
+    const target = (plan[idx] && plan[idx].words) || Math.round(t.words / Math.max(1, t.parts));
+    let last = null;
+    for (let i = 0; i < attempts; i++) {
+      if (signal && signal.aborted) throw new Error('已停止');
+      const out = await genPart(book, u, idx, onDelta, signal);
+      const chk = checkPartOutput(out, target);
+      if (chk.ok) return { text: String(out).trim(), chars: chk.chars, attempts: i + 1 };
+      last = chk;
+      console.warn('[genPartSafe] 第 ' + (i + 1) + ' 次失败：' + chk.reason);
+    }
+    throw new Error(last ? last.reason : '生成失败');
+  }
+
   async function autoDraft(book, u, startIdx, hooks) {
     const plan = outlinePlan(unitDoc(u, 'outline'));
     const total = plan.length || tierOf(u).parts;
     u.steps.draft.parts = u.steps.draft.parts || [];
     for (let i = startIdx; i < total; i++) {
       if (hooks.cancelled && hooks.cancelled()) throw new Error('已停止');
-      const r = await genPart(book, u, i, (d, full) => hooks.onDelta && hooks.onDelta(i, d, full), hooks.signal);
+      const r = (await genPartSafe(book, u, i,
+        (d, full) => hooks.onDelta && hooks.onDelta(i, d, full), hooks.signal)).text;
       const pTitle = (plan[i] && plan[i].title) || ('第' + (i + 1) + '节');
       if (u.steps.draft.parts[i]) {
         u.steps.draft.parts[i].title = pTitle;
@@ -2044,7 +2081,7 @@
     cw, briefText, docOf, bookDoc, unitDoc, splitParts, outlinePlan,
     ensureManualDraft, genPartElements, factsBlock, normPays, extractFsIds, fsPaidBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
     dueForeshadows, foreshadowOutlineRule, draftFsRule, outlineFsPlan,
-    genBookStep, genUnitStep, genPart, autoDraft, joinDraft, splitForPolish, polishInChunks,
+    genBookStep, genUnitStep, genPart, genPartSafe, checkPartOutput, autoDraft, joinDraft, splitForPolish, polishInChunks,
     parseCast, parseSpine, parseRelay, applyRelay, parseNewPeople, parseNewWorldRules, fuzzyMatchForeshadow, matchForeshadow, extractFsIds,
     progressAuditData, genAudit, parseStages, sizePlan, parseVolumes, volumePlan, genVolumes, genOneVolume, genSpineRange, autoPhases, normalizePhases, mergeCells, detectRestart,
     renumber, sortByOldIdx, markStale, clearStale, buildUnitsFromSpine, totalWords,
