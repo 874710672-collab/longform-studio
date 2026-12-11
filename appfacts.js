@@ -602,19 +602,31 @@
       + '只有那种"一开口就认得出是他"的人才值得加。</div>'
 
       + '<div class="ch-sec">'
-      + '<h3>两种类型，管法不一样</h3>'
-      + '<div class="ch-type">'
-      + '<b>感叹型</b>　跟着情绪和场景走'
-      + '<div class="ch-ex">例：「哎哟」「我的天」「乖乖」「作孽哟」</div>'
-      + '<div class="ch-fmt">写法：<code>「哎哟」｜吃到好东西、看见值钱货、被人占便宜时</code></div>'
-      + '<div class="ch-tip">要点：<b>必须写清触发条件</b>。不写条件，AI 会每句都带。</div>'
+      + '<h3>格式</h3>'
+      + '<div class="ch-fmt-big">「口头禅」｜什么时候说；一节最多几次</div>'
+      + '<p class="ch-p">两样都写最稳。<b>只写条件</b>是靠场景控制；'
+      + '<b>只写次数</b>是靠频率控制。<b>只写"经常说"</b>等于没写，AI 会每句都加。</p>'
       + '</div>'
+
+      + '<div class="ch-sec">'
+      + '<h3>两种常见写法</h3>'
+
       + '<div class="ch-type">'
-      + '<b>口癖型</b>　跟句式绑定，几乎每次开口都可能带'
-      + '<div class="ch-ex">例：「不是」「你懂的」「说句实在话」「我跟你说」</div>'
-      + '<div class="ch-fmt">写法：<code>「不是」｜急着辩解时才带，一节最多两次</code></div>'
-      + '<div class="ch-tip">要点：这种<b>不能靠条件控制</b>，只能写频率上限。</div>'
+      + '<b>跟场景走的</b>　只在特定时候冒出来'
+      + '<div class="ch-ex">例：「哎哟」「我的天」「作孽哟」</div>'
+      + '<div class="ch-fmt">写法：<code>「哎哟」｜吃到好东西、看见值钱货时；一节最多两次</code></div>'
+      + '<div class="ch-tip">条件写得越具体越好。没写条件的这种口头禅，AI 会当成口头语每句都带。</div>'
       + '</div>'
+
+      + '<div class="ch-type">'
+      + '<b>跟句式绑的</b>　说话习惯带来的，几乎每次开口都可能带'
+      + '<div class="ch-ex">例：「不是」「你懂的」「说句实在话」</div>'
+      + '<div class="ch-fmt">写法：<code>「不是」｜急着辩解时才带；一节最多两次</code></div>'
+      + '<div class="ch-tip">这类最容易滥用，<b>必须写次数上限</b>。写「随时」也行，但次数一定要给。</div>'
+      + '</div>'
+
+      + '<p class="ch-p" style="margin-top:10px">'
+      + '分不清属于哪一种也没关系——<b>照着格式两样都写就行</b>，不用纠结分类。</p>'
       + '</div>'
 
       + '<div class="ch-sec">'
@@ -623,7 +635,7 @@
       + '<li><b>口头禅是人物的标记，不是人物的全部。</b>'
       + '一个人有口头禅，不代表每次开口都要用。同一节里同一个口头禅最多出现两次，'
       + '多了就变成漫画人物。</li>'
-      + '<li><b>要服帖人物身份。</b>渔村姑娘不会说「简直了」，老派商人不会说「绝绝子」，'
+      + '<li><b>要贴人物身份。</b>渔村姑娘不会说「简直了」，老派商人不会说「绝绝子」，'
       + '年代戏不会说「OK」。口头禅的时代感、地域感、阶层感都要对上。</li>'
       + '<li><b>宁缺毋滥。</b>写不出贴切的口头禅，就留空。'
       + '硬凑一个反而会让人物变成标签。</li>'
@@ -660,7 +672,8 @@
       <label>口头禅（可留空）
         <button class="mini ch-help" id="chHelp">怎么填？</button>
       </label>
-      <input data-k="catchphrase" id="cpInput" value="${esc(p.catchphrase)}" placeholder="「哎哟」｜吃到好东西、看见值钱货时（留空＝没有口头禅）">
+      <input data-k="catchphrase" id="cpInput" value="${esc(p.catchphrase)}" placeholder="「哎哟」｜吃到好东西时；一节最多两次">
+      <div class="ch-fmt-hint">写清「什么时候说」和「最多说几次」。留空＝没有口头禅。</div>
     </div>`;
     html += `<div class="ai-fill-box ch-ai">
       <div class="af-head">
