@@ -71,6 +71,9 @@
       const v = prompt('这会删除全部书籍和配置，无法撤销。\n\n请输入「确认清空」四个字：');
       if (v !== '确认清空') { toast('已取消'); return; }
       Object.values(BACKUP.KEYS).forEach(k => IDB.removeItem(k));
+      /* 分本存储的书也要删干净 */
+      try { (Books.index() || []).forEach(e => IDB.removeItem('ll_book_' + e.id)); } catch (e) {}
+      IDB.removeItem('ll_idx_v1');
       toast('已清空，正在重载…');
       setTimeout(() => location.replace(location.pathname + '?cleared=' + Date.now()), 600);
     };
@@ -133,7 +136,7 @@
     else if (obj.id && obj.units) books = [obj];
 
     const unitN = books.reduce((a, b) => a + ((b.units || []).length), 0);
-    const local = JSON.parse(IDB.getItem(BACKUP.KEYS.books) || '[]');
+    const local = (window.Books && Books.all) ? Books.all() : [];
     const localIds = new Set(local.map(b => b.id));
     const dupN = books.filter(b => localIds.has(b.id)).length;
 
