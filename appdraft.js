@@ -29,12 +29,12 @@
 
   function loadPos() {
     try {
-      const s = localStorage.getItem(POS_KEY);
+      const s = IDB.getItem(POS_KEY);
       return s ? JSON.parse(s) : null;
     } catch (e) { return null; }
   }
   function savePos(x, y) {
-    try { localStorage.setItem(POS_KEY, JSON.stringify({ x, y })); } catch (e) {}
+    try { IDB.setItem(POS_KEY, JSON.stringify({ x, y })); } catch (e) {}
   }
   function applyPos(node, x, y) {
     const maxX = Math.max(6, window.innerWidth - node.offsetWidth - 6);
@@ -105,13 +105,13 @@
     const saved = loadPos();
     if (saved) applyPos(box, saved.x, saved.y);
     else requestAnimationFrame(() => applyPos(box, Math.round(window.innerWidth * 0.5 - W / 2), 120));
-    localStorage.setItem(OPEN_KEY, '1');
+    IDB.setItem(OPEN_KEY, '1');
     paint();
   }
 
   function hide() {
     if (box) box.hidden = true;
-    localStorage.setItem(OPEN_KEY, '0');
+    IDB.setItem(OPEN_KEY, '0');
   }
 
   function toggle() {
@@ -125,7 +125,7 @@
     if (!box) return;
     box.classList.toggle('collapsed');
     box.querySelector('#draftFold').textContent = box.classList.contains('collapsed') ? '▸' : '▾';
-    localStorage.setItem(FOLD_KEY, box.classList.contains('collapsed') ? '1' : '0');
+    IDB.setItem(FOLD_KEY, box.classList.contains('collapsed') ? '1' : '0');
   }
 
   function bindOnce() {
@@ -219,7 +219,7 @@
       timer = setTimeout(() => { A.persist(); }, 400);
     });
 
-    if (localStorage.getItem(FOLD_KEY) === '1') {
+    if (IDB.getItem(FOLD_KEY) === '1') {
       box.classList.add('collapsed');
       box.querySelector('#draftFold').textContent = '▸';
     }
