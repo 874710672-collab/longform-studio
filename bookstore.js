@@ -189,32 +189,138 @@
     return b;
   }
 
+  /* ---------- 分本存储 ----------
+     以前所有书塞在一个 key（ll_books_v1）里，保存任意一本都要把
+     全部书重新序列化（几 MB → 上百 MB 的写入放大）。
+     现在：
+       · ll_idx_v1  ：只存书的轻量索引 [{id,title,target,updatedAt,...}]，几十 KB
+       · ll_book_<id>：每本书单独一个 key，保存只写这一本
+     all() 仍返回完整数组（按需从各自 key 读出），接口不变。 */
+
+  const K_IDX = 'll_idx_v1';
+  const BOOK_PREFIX = 'll_book_';
+
+  function bookKey(id) { return BOOK_PREFIX + id; }
+
+  /* 轻量索引条目 */
+  function idxEntry(b) {
+    return {
+      id: b.id,
+      title: b.title,
+      target: b.target || 0,
+      updatedAt: b.updatedAt || 0,
+      unitCount: (b.units || []).length,
+      doneCount: (b.units || []).filter(u => u.steps && u.steps.polish && u.steps.polish.status === 'done').length,
+      words: (b.units || []).reduce((a, u) => {
+        const d = u.steps && u.steps.draft;
+        const p = u.steps && u.steps.polish;
+        return a + ((p && p.versions && p.versions[p.sel]) ? String(p.versions[p.sel].text || '').length
+          : (d && d.parts ? d.parts.filter(Boolean).reduce((x, q) => x + String(q.body || '').length, 0) : 0));
+      }, 0)
+    };
+  }
+
+  function loadIndex() {
+    let idx = loadJSON(K_IDX, null);
+    if (Array.isArray(idx)) return idx;
+    /* 首次：从旧的整包 key 迁移过来 */
+    const old = loadJSON(K_BOOKS, null);
+    if (Array.isArray(old) && old.length) {
+      idx = [];
+      old.forEach(b => {
+        if (!b || !b.id) return;
+        try { IDB.setItem(bookKey(b.id), JSON.stringify(b)); } catch (e) {}
+        idx.push(idxEntry(b));
+      });
+      saveJSON(K_IDX, idx);
+      /* 迁移完成：删掉整包，释放空间 */
+      IDB.removeItem(K_BOOKS);
+      return idx;
+    }
+    return [];
+  }
+
+  function saveIndex(idx) {
+    try { return saveJSON(K_IDX, idx); } catch (e) { return false; }
+  }
+
+  /* 上一次写入的内容缓存，用于跳过无变化的重复写入 */
+  let lastSaved = null;
+
   const Books = {
+    /* 轻量索引（不带正文） */
+    index() { return loadIndex(); },
+
     all() {
-      const l = loadJSON(K_BOOKS, []);
-      if (!Array.isArray(l)) return [];
-      l.forEach(migrateBook);
-      return l;
+      const idx = loadIndex();
+      const out = [];
+      idx.forEach(e => {
+        const b = loadJSON(bookKey(e.id), null);
+        if (b && b.id) out.push(migrateBook(b));
+      });
+      /* 索引里有但数据丢了的，清掉 */
+      if (out.length !== idx.length) {
+        saveIndex(out.map(idxEntry));
+      }
+      return out;
     },
+
     currentId() { return IDB.getItem(K_CUR) || null; },
     setCurrent(id) { IDB.setItem(K_CUR, id); },
+
     get(id) {
-      const b = this.all().find(x => x.id === id);
-      return b ? migrateBook(b) : null;
+      if (!id) return null;
+      const b = loadJSON(bookKey(id), null);
+      return b && b.id ? migrateBook(b) : null;
     },
+
     current() { return this.get(this.currentId()); },
+
+    /* 保存单本：只写这一本 + 更新索引，不再全量重写。
+       内容没变时直接跳过——避免 IndexedDB 反复覆盖大对象产生的空间放大 */
     save(b) {
+      if (!b || !b.id) return false;
+      let json;
+      try { json = JSON.stringify(b, (k, v) => (k === 'updatedAt' ? undefined : v)); }
+      catch (e) { return false; }
+      /* 用去掉 updatedAt 的内容做比对，避免时间戳差异导致误判 */
+      if (lastSaved && lastSaved.id === b.id && lastSaved.json === json) {
+        return true;
+      }
       b.updatedAt = Date.now();
-      const list = this.all();
-      const i = list.findIndex(x => x.id === b.id);
-      if (i >= 0) list[i] = b; else list.unshift(b);
-      return saveJSON(K_BOOKS, list);
+      const ok = saveJSON(bookKey(b.id), b);
+      if (!ok) return false;
+      lastSaved = { id: b.id, json };
+      const idx = loadIndex();
+      const i = idx.findIndex(x => x.id === b.id);
+      const e = idxEntry(b);
+      if (i >= 0) idx[i] = e; else idx.unshift(e);
+      saveIndex(idx);
+      return true;
     },
+
+    /* 只更新索引里的统计（标题/字数等），不重写整本书 */
+    touchIndex(b) {
+      if (!b || !b.id) return;
+      const idx = loadIndex();
+      const i = idx.findIndex(x => x.id === b.id);
+      const e = idxEntry(b);
+      if (i >= 0) {
+        /* 保留原有的更新时间（正文没变） */
+        e.updatedAt = idx[i].updatedAt || e.updatedAt;
+        idx[i] = e;
+      } else {
+        idx.unshift(e);
+      }
+      saveIndex(idx);
+    },
+
     remove(id) {
-      const list = this.all().filter(b => b.id !== id);
-      saveJSON(K_BOOKS, list);
+      IDB.removeItem(bookKey(id));
+      const idx = loadIndex().filter(x => x.id !== id);
+      saveIndex(idx);
       if (this.currentId() === id) {
-        if (list[0]) this.setCurrent(list[0].id); else IDB.removeItem(K_CUR);
+        if (idx[0]) this.setCurrent(idx[0].id); else IDB.removeItem(K_CUR);
       }
     },
     /* 当前单元 */
