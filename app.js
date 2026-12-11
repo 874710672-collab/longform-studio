@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v123-part-guard';
+window.APP_VERSION = 'v124-save-debounce';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -82,6 +82,18 @@ window.APP_VERSION = 'v123-part-guard';
   function persist() {
     if (!cur) return;
     if (!Books.save(cur)) toast('保存失败：存储可能已满，请先导出备份');
+  }
+
+  /* 轻量保存：只改了几个指针（切换版本、切换选中）时用，
+     合并 300ms 内的多次调用为一次写盘，避免连续点击反复重写整本书 */
+  let lightTimer = null;
+  function persistLight() {
+    if (!cur) return;
+    clearTimeout(lightTimer);
+    lightTimer = setTimeout(() => {
+      lightTimer = null;
+      if (cur) Books.save(cur);
+    }, 300);
   }
   function curUnit() { return cur ? Books.curUnit(cur) : null; }
   function docOf(step) { const v = step.versions[step.sel]; return v ? v.text : ''; }
@@ -820,10 +832,12 @@ window.APP_VERSION = 'v123-part-guard';
         };
 
         box.appendChild(row('存储后端', (window.IDB ? (IDB.using() === 'indexeddb' ? 'IndexedDB（大容量）' : 'localStorage（5MB 限制）') : 'localStorage')));
-        box.appendChild(row('本应用占用', fmt(own)));
-        if (usage != null) box.appendChild(row('该站点已用', fmt(usage)));
+        box.appendChild(row('本应用数据', fmt(own)));
+        if (usage != null) box.appendChild(row('该站点已用（含缓存）', fmt(usage)));
         if (quota != null) box.appendChild(row('可用配额', fmt(quota)));
 
+        box.appendChild(el('div', 'st-sub',
+          '「本应用数据」是实际存储的小说内容；「该站点已用」还包含浏览器的数据库碎片和缓存，通常大得多。'));
         if (usage != null && quota) {
           const pct = Math.min(100, (usage / quota) * 100);
           const bar = el('div', 'st-bar');
@@ -859,6 +873,36 @@ window.APP_VERSION = 'v123-part-guard';
           pRow.appendChild(btn);
         }
         box.appendChild(pRow);
+
+        /* 残留的废弃数据库（旧版本 / 调试残留） */
+        if (window.indexedDB && indexedDB.databases && IDB.using() === 'indexeddb') {
+          try {
+            const list = await indexedDB.databases();
+            const stale = (list || []).filter(d => d.name && d.name !== 'll_store_v2');
+            if (stale.length) {
+              const sb = el('div', 'st-box');
+              sb.appendChild(el('div', 'hint',
+                '发现 ' + stale.length + ' 个不再使用的旧数据库（'
+                + stale.map(d => d.name).join('、')
+                + '），会占用浏览器配额。可以清掉。'));
+              const db2 = el('button', 'ghost-btn wide', '清理废弃数据库');
+              db2.onclick = () => {
+                if (!confirm('删除这些旧数据库？\n\n' + stale.map(d => '· ' + d.name).join('\n')
+                  + '\n\n当前数据不受影响。')) return;
+                stale.forEach(d => {
+                  try {
+                    const r = indexedDB.deleteDatabase(d.name);
+                    r.onblocked = () => toast(d.name + ' 正被占用，刷新页面后重试');
+                  } catch (e) {}
+                });
+                toast('已请求删除，刷新后生效');
+                setTimeout(refresh, 1200);
+              };
+              sb.appendChild(db2);
+              box.appendChild(sb);
+            }
+          } catch (e) {}
+        }
 
         /* 迁移完成后，localStorage 里的旧数据可以清掉腾出 5MB */
         if (window.IDB && IDB.using() === 'indexeddb') {
@@ -1024,8 +1068,18 @@ window.APP_VERSION = 'v123-part-guard';
     if (busy && busy.ctrl) { busy.ctrl.abort(); toast('已停止'); }
   };
 
+  /* 离开页面前把待写的轻量保存落盘 */
+  window.addEventListener('pagehide', () => {
+    if (lightTimer) { clearTimeout(lightTimer); lightTimer = null; if (cur) Books.save(cur); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && lightTimer) {
+      clearTimeout(lightTimer); lightTimer = null; if (cur) Books.save(cur);
+    }
+  });
+
   window.APP = {
-    el, $, toast, sheet, closeSheet, persist, render, renderTop, updateDock,
+    el, $, toast, sheet, closeSheet, persist, persistLight, render, renderTop, updateDock,
     stage,
     get cur() { return cur; },
     get busy() { return busy; },
