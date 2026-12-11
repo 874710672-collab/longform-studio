@@ -17,6 +17,12 @@
   function readAll() {
     const out = {};
     Object.keys(KEYS).forEach(k => {
+      /* 书库现在分本存储，统一从 Books 取 */
+      if (k === 'books') {
+        const list = (window.Books && Books.all) ? Books.all() : [];
+        if (list.length) out.books = list;
+        return;
+      }
       const raw = IDB.getItem(KEYS[k]);
       if (raw === null) return;
       try { out[k] = JSON.parse(raw); }
@@ -121,7 +127,11 @@
     if (mode === 'replace') {
       /* 覆盖：仅覆盖书库，配置保留（避免把 API Key 洗掉） */
       const n = (incoming.books || []).length;
-      IDB.setItem(KEYS.books, JSON.stringify(incoming.books || []));
+      /* 先删掉现有的书 */
+      (Books.index() || []).forEach(e => IDB.removeItem('ll_book_' + e.id));
+      IDB.removeItem(KEYS.books);
+      /* 逐本写入 */
+      (incoming.books || []).forEach(b => { try { Books.save(b); } catch (e) {} });
       result.replaced = n;
       result.books = n;
       /* 当前书指针如果指向不存在的书，清掉 */
@@ -131,9 +141,9 @@
       }
     } else {
       /* 合并 */
-      const local = JSON.parse(IDB.getItem(KEYS.books) || '[]');
+      const local = (window.Books && Books.all) ? Books.all() : [];
       const m = mergeBooks(local, incoming.books || []);
-      IDB.setItem(KEYS.books, JSON.stringify(m.list));
+      m.list.forEach(b => { try { Books.save(b); } catch (e) {} });
       result.added = m.added;
       result.updated = m.updated;
       result.books = m.list.length;
