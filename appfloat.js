@@ -19,14 +19,14 @@
   /* 读取记忆位置 */
   function loadPos() {
     try {
-      const s = localStorage.getItem(POS_KEY);
+      const s = IDB.getItem(POS_KEY);
       if (s) return JSON.parse(s);
     } catch (e) {}
     return null;
   }
   function savePos(p) {
     pos = p;
-    try { localStorage.setItem(POS_KEY, JSON.stringify(p)); } catch (e) {}
+    try { IDB.setItem(POS_KEY, JSON.stringify(p)); } catch (e) {}
   }
 
   /* 把窗口限制在可视区 */
@@ -141,7 +141,7 @@
     }
 
     /* 恢复展开状态 */
-    const openSaved = localStorage.getItem(OPEN_KEY);
+    const openSaved = IDB.getItem(OPEN_KEY);
     if (openSaved === '0') collapse(true);
 
     /* 拖动 */
@@ -206,7 +206,7 @@
     if (!box) return;
     box.classList.toggle('collapsed', on);
     if (toggle) toggle.textContent = on ? '▴' : '▾';
-    try { localStorage.setItem(OPEN_KEY, on ? '0' : '1'); } catch (e) {}
+    try { IDB.setItem(OPEN_KEY, on ? '0' : '1'); } catch (e) {}
   }
 
   /* DOM 兜底构建 */
