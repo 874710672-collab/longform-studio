@@ -985,7 +985,8 @@
     const user = LP.fill(P.unitDraft, {
       idx: u.idx + 1,
       topic: unitDoc(u, 'topic'),
-      setting: unitDoc(u, 'setting'),
+      /* 正文只拿「本场怎么演」这一块；老配置没有则回落全文 */
+      setting: settingForDraft(unitDoc(u, 'setting')),
       outline: unitDoc(u, 'outline'),
       prevBlock: prevBlock(book, u),
       prevParts: prevParts.slice(-3000) || '（本篇还没有前文，这是第一节）',
@@ -1003,6 +1004,29 @@
       if (window.PROMPTLOG) PROMPTLOG.save(book, u, idx, P.system, user);
     } catch (e) {}
     return API.chat({ messages: API.buildMessages(P.system, user), onDelta, signal });
+  }
+
+  /* ---------- 从「出场配置」里取出【本场怎么演】 ----------
+     正文只需要这一块：谁在场、各自这一场怎么说话。
+     解析不到（老数据 / 没写）返回空串，调用方回落到全文。 */
+  function perfBlock(settingText) {
+    const t = String(settingText || '');
+    if (!t.trim()) return '';
+    const m = t.match(/【本场怎么演】([\s\S]*?)(?=【|$)/);
+    if (!m) return '';
+    const body = m[1].trim();
+    return body && body !== '无' ? body : '';
+  }
+
+  /* 正文用的配置文本：有【本场怎么演】就只给这一块，否则回落到全文 */
+  function settingForDraft(settingText) {
+    const perf = perfBlock(settingText);
+    if (perf) {
+      return '【本场人物与说话方式】（这一场每个人怎么说话，写对白时照着来）\n'
+        + perf
+        + '\n（以上是这一场的倾向，不是逐句规则：同一人物在不同情境下说法会变，不必每句都照做）';
+    }
+    return settingText || '';
   }
 
   /* ---------- 去 AI 味：把当前正文改写成自然的中文 ---------- */
@@ -2097,7 +2121,7 @@
     cw, briefText, docOf, bookDoc, unitDoc, splitParts, outlinePlan,
     ensureManualDraft, genPartElements, factsBlock, normPays, extractFsIds, fsPaidBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
     dueForeshadows, foreshadowOutlineRule, draftFsRule, outlineFsPlan,
-    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, checkPartOutput, autoDraft, joinDraft, splitForPolish, polishInChunks,
+    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, checkPartOutput, perfBlock, settingForDraft, autoDraft, joinDraft, splitForPolish, polishInChunks,
     parseCast, parseSpine, parseRelay, applyRelay, parseNewPeople, parseNewWorldRules, fuzzyMatchForeshadow, matchForeshadow, extractFsIds,
     progressAuditData, genAudit, parseStages, sizePlan, parseVolumes, volumePlan, genVolumes, genOneVolume, genSpineRange, autoPhases, normalizePhases, mergeCells, detectRestart,
     renumber, sortByOldIdx, markStale, clearStale, buildUnitsFromSpine, totalWords,
