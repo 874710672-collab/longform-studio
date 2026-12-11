@@ -152,7 +152,13 @@
       ta.value = aiText(aiIdx[aiSel]) || '';
       ta.readOnly = true;
       ta.disabled = false;
-      title.textContent = '构成要素 · AI稿' + (aiSel + 1);
+      /* 去AI味的稿单独起名，方便一眼看出是哪一类 */
+      if (isHumanizedIdx(aiIdx[aiSel])) {
+        const hn = aiIdx.slice(0, aiSel + 1).filter(i => isHumanizedIdx(i)).length;
+        title.textContent = '构成要素 · 去AI味' + hn;
+      } else {
+        title.textContent = '构成要素 · AI稿' + (aiCur >= 0 ? aiCur + 1 : aiSel + 1);
+      }
     } else if (hasMat) {
       const i = (p.matSel >= 0 && p.matSel < p.materials.length) ? p.matSel : 0;
       ta.value = p.materials[i] ? p.materials[i].text : '';
@@ -226,14 +232,32 @@
   }
 
   /* 这一节里所有 AI 稿的索引（versions 中非人工的） */
+  /* AI 稿列表（含「去AI味」稿）
+     · 顺序：普通 AI 稿按版本先后在前，「去AI味」稿统一排在最后
+     · 返回的是 versions 里的真实下标 */
   function aiList() {
     const p = curMatHolder();
     if (!p || !p.versions) return [];
-    const out = [];
+    const plain = [];
+    const humanized = [];
     p.versions.forEach((v, i) => {
-      if (!v.manual && String(v.text || '').trim()) out.push(i);
+      if (v.manual) return;
+      if (!String(v.text || '').trim()) return;
+      if (v.humanized) humanized.push(i);
+      else plain.push(i);
     });
-    return out;
+    return plain.concat(humanized);
+  }
+
+  /* 该下标对应的稿是不是「去AI味」稿 */
+  function isHumanizedIdx(i) {
+    const p = curMatHolder();
+    return !!(p && p.versions && p.versions[i] && p.versions[i].humanized);
+  }
+
+  /* 在 AI 稿序列里，普通稿有几个（用于给去AI味稿单独计数） */
+  function plainAiCount() {
+    return aiList().filter(i => !isHumanizedIdx(i)).length;
   }
   function aiText(i) {
     const p = curMatHolder();
@@ -297,17 +321,24 @@
 
     const p = curMatHolder();
     const menu = el('div', 'mat-menu');
+    let plainN = 0;
+    let humanN = 0;
     list.forEach((vi, k) => {
       const v = p.versions[vi];
-      const b = el('button', 'mat-menu-item' + (k === aiSel ? ' on' : ''),
-        'AI稿' + (k + 1) + ' · ' + fmtTime(v.at));
+      const isHum = !!v.humanized;
+      const label = isHum
+        ? ('去AI味' + (++humanN))
+        : ('AI稿' + (++plainN));
+      const b = el('button', 'mat-menu-item' + (k === aiSel ? ' on': '')
+        + (isHum ? ' hum-item' : ''),
+        label + ' · ' + fmtTime(v.at));
       b.onclick = () => {
         aiSel = k;
         viewMode = 'ai';
         aiVisited = true;
         paint();
         menu.remove();
-        toast('已切到 AI稿' + (k + 1));
+        toast('已切到 ' + label);
       };
       menu.appendChild(b);
     });
