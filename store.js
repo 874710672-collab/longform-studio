@@ -16,10 +16,10 @@
   };
 
   function loadJSON(k, d) {
-    try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : d; } catch (e) { return d; }
+    try { const s = IDB.getItem(k); return s ? JSON.parse(s) : d; } catch (e) { return d; }
   }
   function saveJSON(k, v) {
-    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+    try { IDB.setItem(k, JSON.stringify(v)); return true; }
     catch (e) { console.error(e); return false; }
   }
 
@@ -111,8 +111,8 @@
     },
 
     projects() { const l = loadJSON(K_PROJ, []); if (!Array.isArray(l)) return []; l.forEach(migrate); return l; },
-    currentId() { return localStorage.getItem(K_CUR) || null; },
-    setCurrent(id) { localStorage.setItem(K_CUR, id); },
+    currentId() { return IDB.getItem(K_CUR) || null; },
+    setCurrent(id) { IDB.setItem(K_CUR, id); },
     get(id) {
       const p = this.projects().find(x => x.id === id);
       return p ? migrate(p) : null;
@@ -133,7 +133,7 @@
       const list = this.projects().filter(p => p.id !== id);
       saveJSON(K_PROJ, list);
       if (this.currentId() === id) {
-        if (list[0]) this.setCurrent(list[0].id); else localStorage.removeItem(K_CUR);
+        if (list[0]) this.setCurrent(list[0].id); else IDB.removeItem(K_CUR);
       }
     }
   };
