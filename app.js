@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v124-save-debounce';
+window.APP_VERSION = 'v125-split-books';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -92,7 +92,7 @@ window.APP_VERSION = 'v124-save-debounce';
     clearTimeout(lightTimer);
     lightTimer = setTimeout(() => {
       lightTimer = null;
-      if (cur) Books.save(cur);
+      if (cur && Books.touchIndex) Books.touchIndex(cur);
     }, 300);
   }
   function curUnit() { return cur ? Books.curUnit(cur) : null; }
@@ -361,7 +361,14 @@ window.APP_VERSION = 'v124-save-debounce';
   function renderHome() {
     view = 'home';
     renderTop();
-    const list = Books.all();
+    /* 书架只需要索引里的轻量统计，不必把每本书的正文都读出来 */
+    const idx = (Books.index ? Books.index() : []);
+    const list = idx.map(e => ({
+      id: e.id, title: e.title, target: e.target || 0,
+      __idx: e,
+      units: new Array(e.unitCount || 0).fill(null),
+      brief: {}
+    }));
 
     /* 顶部：标题 + 备份入口 */
     const head = el('div', 'shelf-head');
@@ -398,16 +405,13 @@ window.APP_VERSION = 'v124-save-debounce';
 
   /* ---------- 单本书封面 ---------- */
   function bookCover(b) {
-    const done = (b.units || []).filter(u => u.steps && u.steps.polish && u.steps.polish.status === 'done').length;
-    const total = (b.units || []).length;
-    const stale = (b.units || []).filter(u => u.stale).length;
+    const e = b.__idx || {};
+    const done = e.doneCount != null ? e.doneCount : 0;
+    const total = e.unitCount != null ? e.unitCount : (b.units || []).length;
+    const stale = 0;   /* 索引里暂不统计，打开书时才准确 */
 
     /* 进度：定稿数 / 总篇数 */
-    let written = 0;
-    (b.units || []).forEach(u => {
-      const p = LEngine.docOf(u.steps.polish);
-      written += p ? LEngine.cw(p) : LEngine.cw(LEngine.joinDraft(u));
-    });
+    const written = e.words || 0;
     const pct = total ? Math.round(done / total * 100) : 0;
 
     /* 书脊色：按 id 稳定生成 */
@@ -1069,13 +1073,14 @@ window.APP_VERSION = 'v124-save-debounce';
   };
 
   /* 离开页面前把待写的轻量保存落盘 */
-  window.addEventListener('pagehide', () => {
-    if (lightTimer) { clearTimeout(lightTimer); lightTimer = null; if (cur) Books.save(cur); }
-  });
+  /* 离开页面前把待写的内容真正落盘（切版等轻量改动也要保住） */
+  function flushAll() {
+    clearTimeout(lightTimer); lightTimer = null;
+    if (cur) Books.save(cur);
+  }
+  window.addEventListener('pagehide', flushAll);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && lightTimer) {
-      clearTimeout(lightTimer); lightTimer = null; if (cur) Books.save(cur);
-    }
+    if (document.visibilityState === 'hidden') flushAll();
   });
 
   window.APP = {
@@ -1090,7 +1095,13 @@ window.APP_VERSION = 'v124-save-debounce';
     get curStep() { return curStep; },
     setCurStep(k) { curStep = k; },
     get curUnitStep() { return curUnitStep; },
-    setCurUnitStep(k) { curUnitStep = k; },
+    setCurUnitStep(k) {
+      if (curUnitStep === 'draft' && k !== 'draft' && window.__draftTouched && cur) {
+        window.__draftTouched = false;
+        try { Books.save(cur); } catch (e) {}
+      }
+      curUnitStep = k; updateDock();
+    },
     curUnit, docOf, setStream, endStream, persist, fmtTime, openBook, nextUnitStep, syncCur
   };
 
