@@ -17,7 +17,7 @@
   function readAll() {
     const out = {};
     Object.keys(KEYS).forEach(k => {
-      const raw = localStorage.getItem(KEYS[k]);
+      const raw = IDB.getItem(KEYS[k]);
       if (raw === null) return;
       try { out[k] = JSON.parse(raw); }
       catch (e) { out[k] = raw; }
@@ -121,32 +121,32 @@
     if (mode === 'replace') {
       /* 覆盖：仅覆盖书库，配置保留（避免把 API Key 洗掉） */
       const n = (incoming.books || []).length;
-      localStorage.setItem(KEYS.books, JSON.stringify(incoming.books || []));
+      IDB.setItem(KEYS.books, JSON.stringify(incoming.books || []));
       result.replaced = n;
       result.books = n;
       /* 当前书指针如果指向不存在的书，清掉 */
-      const curId = localStorage.getItem(KEYS.curBook);
+      const curId = IDB.getItem(KEYS.curBook);
       if (curId && !(incoming.books || []).some(b => b.id === curId)) {
-        localStorage.removeItem(KEYS.curBook);
+        IDB.removeItem(KEYS.curBook);
       }
     } else {
       /* 合并 */
-      const local = JSON.parse(localStorage.getItem(KEYS.books) || '[]');
+      const local = JSON.parse(IDB.getItem(KEYS.books) || '[]');
       const m = mergeBooks(local, incoming.books || []);
-      localStorage.setItem(KEYS.books, JSON.stringify(m.list));
+      IDB.setItem(KEYS.books, JSON.stringify(m.list));
       result.added = m.added;
       result.updated = m.updated;
       result.books = m.list.length;
       /* 合并模式下配置只在本地为空时补 */
-      if (incoming.cfg && !localStorage.getItem(KEYS.cfg)) {
-        localStorage.setItem(KEYS.cfg, JSON.stringify(incoming.cfg));
+      if (incoming.cfg && !IDB.getItem(KEYS.cfg)) {
+        IDB.setItem(KEYS.cfg, JSON.stringify(incoming.cfg));
         result.cfgImported = true;
       }
     }
 
     /* 覆盖模式下，如果本地没有配置而备份里有，也补上 */
-    if (mode === 'replace' && incoming.cfg && !localStorage.getItem(KEYS.cfg)) {
-      localStorage.setItem(KEYS.cfg, JSON.stringify(incoming.cfg));
+    if (mode === 'replace' && incoming.cfg && !IDB.getItem(KEYS.cfg)) {
+      IDB.setItem(KEYS.cfg, JSON.stringify(incoming.cfg));
       result.cfgImported = true;
     }
 
