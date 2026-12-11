@@ -93,6 +93,38 @@
     });
   }
 
+  /* ---------- 清理废弃的旧数据库 ----------
+     历史遗留的库名（早期版本用过），启动时自动删掉，避免白占配额 */
+  const LEGACY_DBS = ['ll_storage', 'probe_test', 'll_db', 'longform'];
+
+  function purgeLegacyDBs() {
+    if (!window.indexedDB || !indexedDB.deleteDatabase) return Promise.resolve(0);
+    const names = LEGACY_DBS.slice();
+    /* 再加一道：枚举出来的、不是当前库名的，也一并清 */
+    const names2 = indexedDB.databases
+      ? indexedDB.databases().then(list => (list || [])
+          .map(d => d.name)
+          .filter(n => n && n !== DB_NAME && LEGACY_DBS.indexOf(n) < 0))
+      : Promise.resolve([]);
+
+    return names2.catch(() => []).then(extra => {
+      const all = names.concat(extra || []);
+      let done = 0;
+      return Promise.all(all.map(n => new Promise(res => {
+        let settled = false;
+        const finish = (ok) => { if (!settled) { settled = true; if (ok) done++; res(); } };
+        try {
+          const r = indexedDB.deleteDatabase(n);
+          r.onsuccess = () => finish(true);
+          r.onerror = () => finish(false);
+          /* 被别的连接占着：不阻塞启动，下次再试 */
+          r.onblocked = () => finish(false);
+        } catch (e) { finish(false); }
+        setTimeout(() => finish(false), 1500);
+      }))).then(() => done);
+    });
+  }
+
   /* ---------- 初始化 ---------- */
   let initPromise = null;
 
@@ -148,6 +180,15 @@
       }
       ready = true;
       window.dispatchEvent(new Event('storage-ready'));
+
+      /* 4. 后台清理废弃的旧数据库（不阻塞启动） */
+      if (useIDB) {
+        setTimeout(() => {
+          purgeLegacyDBs().then(n => {
+            if (n) console.log('[storage] 已清理', n, '个废弃数据库');
+          }).catch(() => {});
+        }, 1500);
+      }
     })();
     return initPromise;
   }
@@ -216,7 +257,7 @@
   window.IDB = {
     init, ready: () => ready,
     getItem, setItem, removeItem, key, length, clear, replaceAll,
-    usage, flushNow,
+    usage, flushNow, purgeLegacyDBs,
     using: () => (useIDB ? 'indexeddb' : 'localstorage')
   };
 
