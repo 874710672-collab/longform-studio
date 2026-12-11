@@ -70,7 +70,7 @@
     clr.onclick = () => {
       const v = prompt('这会删除全部书籍和配置，无法撤销。\n\n请输入「确认清空」四个字：');
       if (v !== '确认清空') { toast('已取消'); return; }
-      Object.values(BACKUP.KEYS).forEach(k => localStorage.removeItem(k));
+      Object.values(BACKUP.KEYS).forEach(k => IDB.removeItem(k));
       toast('已清空，正在重载…');
       setTimeout(() => location.replace(location.pathname + '?cleared=' + Date.now()), 600);
     };
@@ -133,7 +133,7 @@
     else if (obj.id && obj.units) books = [obj];
 
     const unitN = books.reduce((a, b) => a + ((b.units || []).length), 0);
-    const local = JSON.parse(localStorage.getItem(BACKUP.KEYS.books) || '[]');
+    const local = JSON.parse(IDB.getItem(BACKUP.KEYS.books) || '[]');
     const localIds = new Set(local.map(b => b.id));
     const dupN = books.filter(b => localIds.has(b.id)).length;
 
