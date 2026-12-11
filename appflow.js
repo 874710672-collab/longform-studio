@@ -496,12 +496,29 @@
       } catch (e) {}
     }
     try {
-      const out = await LEngine.genPart(b, u, idx, (dl, full) => {
+      /* 带校验的生成：空返回 / 被截断 / 明显过短 都会自动重试一次，
+         两次都不行就抛错，绝不拿残缺内容覆盖已有的正文 */
+      const res = await LEngine.genPartSafe(b, u, idx, (dl, full) => {
         A.setBusy(Object.assign({}, A.busy, { text: full }));
         A.setStream(full); A.updateDock();
-      }, ctrl.signal);
+      }, ctrl.signal, { attempts: 2 });
+      const out = res.text;
       const plan = LEngine.outlinePlan(LEngine.unitDoc(u, 'outline'));
       const title = (plan[idx] && plan[idx].title) || ('第' + (idx + 1) + '节');
+
+      /* 保护：新稿比旧稿短一大截时先问一句（多半是出问题了） */
+      const oldBody = d.parts[idx] ? String(d.parts[idx].body || '') : '';
+      const oldChars = LEngine.cw(oldBody);
+      const newChars = LEngine.cw(out);
+      if (oldChars > 300 && newChars < oldChars * 0.5) {
+        if (!confirm('新生成的这一节只有 ' + newChars + ' 字，原来有 ' + oldChars + ' 字。\n\n'
+          + '要覆盖原来的吗？（选取消会保留原稿）')) {
+          A.setBusy(null); A.endStream(); A.render();
+          A.toast('已保留原稿');
+          return;
+        }
+      }
+
       if (d.parts[idx]) {
         /* 保留历史版本 */
         d.parts[idx].title = title;
