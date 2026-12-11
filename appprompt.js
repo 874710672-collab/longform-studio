@@ -276,7 +276,7 @@
 
     const KEY = 'll_pt_pos_v1';
     try {
-      const p = JSON.parse(localStorage.getItem(KEY) || 'null');
+      const p = JSON.parse(IDB.getItem(KEY) || 'null');
       if (p && isFinite(p.x) && isFinite(p.y)) {
         node.style.left = Math.max(4, Math.min(window.innerWidth - 120, p.x)) + 'px';
         node.style.top = Math.max(4, Math.min(window.innerHeight - 80, p.y)) + 'px';
@@ -312,7 +312,7 @@
       dragging = false;
       node.classList.remove('dragging');
       try {
-        localStorage.setItem(KEY, JSON.stringify({
+        IDB.setItem(KEY, JSON.stringify({
           x: parseFloat(node.style.left) || 0,
           y: parseFloat(node.style.top) || 0
         }));
