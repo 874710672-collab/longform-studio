@@ -246,7 +246,9 @@
         /* 先把编辑框里没存的内容落盘，再切版本 */
         if (window.__flushPartEdit) { try { window.__flushPartEdit(); } catch (e) {} }
         PARTVER.pick(part, i);
-        A.persist(); A.render();
+        /* 只切指针，用轻量保存：合并连点，避免反复重写整本书 */
+        if (A.persistLight) A.persistLight(); else A.persist();
+        A.render();
         toast('已切到稿 ' + (i + 1));
       };
       tabs.appendChild(t);
