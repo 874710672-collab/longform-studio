@@ -154,6 +154,10 @@
     ['people', 'world', 'items', 'anchors'].forEach(k => {
       if (!Array.isArray(b.facts[k])) b.facts[k] = [];
     });
+    /* 人物字段补齐：口头禅默认空串（老数据零影响） */
+    b.facts.people.forEach(pp => {
+      if (typeof pp.catchphrase !== 'string') pp.catchphrase = '';
+    });
     /* 关键道具字段补齐 */
     b.facts.items.forEach((it, i) => {
       if (!it.id) it.id = 'it' + (i + 1);
