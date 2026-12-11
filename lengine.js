@@ -1005,6 +1005,22 @@
     return API.chat({ messages: API.buildMessages(P.system, user), onDelta, signal });
   }
 
+  /* ---------- 去 AI 味：把当前正文改写成自然的中文 ---------- */
+  async function genHumanize(book, u, idx, body, onDelta, signal) {
+    const P = LP.get();
+    const plan = outlinePlan(unitDoc(u, 'outline'));
+    const user = LP.fill(P.humanize, {
+      body: String(body || '').trim(),
+      topic: unitDoc(u, 'topic') || '（无）',
+      outline: unitDoc(u, 'outline') || '（无）',
+      prevBlock: prevBlock(book, u) || ''
+    });
+    return API.chat({
+      messages: API.buildMessages(P.humanizeSystem, user),
+      onDelta, signal
+    });
+  }
+
   /* 校验一次生成结果是否可用。
      返回 { ok, reason, chars }
        · 空 / 只有空白 → 不可用
@@ -2081,7 +2097,7 @@
     cw, briefText, docOf, bookDoc, unitDoc, splitParts, outlinePlan,
     ensureManualDraft, genPartElements, factsBlock, normPays, extractFsIds, fsPaidBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
     dueForeshadows, foreshadowOutlineRule, draftFsRule, outlineFsPlan,
-    genBookStep, genUnitStep, genPart, genPartSafe, checkPartOutput, autoDraft, joinDraft, splitForPolish, polishInChunks,
+    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, checkPartOutput, autoDraft, joinDraft, splitForPolish, polishInChunks,
     parseCast, parseSpine, parseRelay, applyRelay, parseNewPeople, parseNewWorldRules, fuzzyMatchForeshadow, matchForeshadow, extractFsIds,
     progressAuditData, genAudit, parseStages, sizePlan, parseVolumes, volumePlan, genVolumes, genOneVolume, genSpineRange, autoPhases, normalizePhases, mergeCells, detectRestart,
     renumber, sortByOldIdx, markStale, clearStale, buildUnitsFromSpine, totalWords,
