@@ -1018,15 +1018,36 @@
     return body && body !== '无' ? body : '';
   }
 
-  /* 正文用的配置文本：有【本场怎么演】就只给这一块，否则回落到全文 */
+  /* 从出场配置里取出【本篇称呼】 */
+  function callsBlock(settingText) {
+    const t = String(settingText || '');
+    if (!t.trim()) return '';
+    const m = t.match(/【本篇称呼】([\s\S]*?)(?=【|$)/)
+      || t.match(/【称呼与关系核对】([\s\S]*?)(?=【|$)/);
+    if (!m) return '';
+    const body = m[1].trim();
+    return body && body !== '无' ? body : '';
+  }
+
+  /* 正文用的配置文本：
+       · 有【本场怎么演】→ 只给这一块（+ 若有【本篇称呼】也带上）
+       · 都没有 → 回落全文 */
   function settingForDraft(settingText) {
     const perf = perfBlock(settingText);
+    const calls = callsBlock(settingText);
+    if (!perf && !calls) return settingText || '';
+
+    const parts = [];
     if (perf) {
-      return '【本场人物与说话方式】（这一场每个人怎么说话，写对白时照着来）\n'
+      parts.push('【本场人物与说话方式】（这一场每个人怎么说话，写对白时照着来）\n'
         + perf
-        + '\n（以上是这一场的倾向，不是逐句规则：同一人物在不同情境下说法会变，不必每句都照做）';
+        + '\n（以上是这一场的倾向，不是逐句规则：同一人物在不同情境下说法会变，不必每句都照做）');
     }
-    return settingText || '';
+    if (calls) {
+      parts.push('【本篇称呼】（人物之间的叫法，写对白时必须严格照用，不许自行改称呼）\n'
+        + calls);
+    }
+    return parts.join('\n\n');
   }
 
   /* ---------- 去 AI 味：把当前正文改写成自然的中文 ---------- */
@@ -2121,7 +2142,7 @@
     cw, briefText, docOf, bookDoc, unitDoc, splitParts, outlinePlan,
     ensureManualDraft, genPartElements, factsBlock, normPays, extractFsIds, fsPaidBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
     dueForeshadows, foreshadowOutlineRule, draftFsRule, outlineFsPlan,
-    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, checkPartOutput, perfBlock, settingForDraft, autoDraft, joinDraft, splitForPolish, polishInChunks,
+    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, checkPartOutput, perfBlock, callsBlock, settingForDraft, autoDraft, joinDraft, splitForPolish, polishInChunks,
     parseCast, parseSpine, parseRelay, applyRelay, parseNewPeople, parseNewWorldRules, fuzzyMatchForeshadow, matchForeshadow, extractFsIds,
     progressAuditData, genAudit, parseStages, sizePlan, parseVolumes, volumePlan, genVolumes, genOneVolume, genSpineRange, autoPhases, normalizePhases, mergeCells, detectRestart,
     renumber, sortByOldIdx, markStale, clearStale, buildUnitsFromSpine, totalWords,
