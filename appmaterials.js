@@ -51,12 +51,12 @@
   /* ---------------- 位置持久化 ---------------- */
   function loadPos() {
     try {
-      const s = localStorage.getItem(POS_KEY);
+      const s = IDB.getItem(POS_KEY);
       return s ? JSON.parse(s) : null;
     } catch (e) { return null; }
   }
   function savePos(x, y) {
-    try { localStorage.setItem(POS_KEY, JSON.stringify({ x, y })); } catch (e) {}
+    try { IDB.setItem(POS_KEY, JSON.stringify({ x, y })); } catch (e) {}
   }
   function applyPos(node, x, y) {
     const maxX = Math.max(6, window.innerWidth - node.offsetWidth - 6);
@@ -264,7 +264,7 @@
       else requestAnimationFrame(() => {
         applyPos(box, window.innerWidth - W - 14, Math.round(window.innerHeight * 0.16));
       });
-      localStorage.setItem(OPEN_KEY, '1');
+      IDB.setItem(OPEN_KEY, '1');
       paint();
     } else {
       box.hidden = true;
@@ -275,7 +275,7 @@
   /* 隐藏框但不改变"用户是否开着"的记忆（切换环节时用） */
   function hide(silent) {
     if (box) box.hidden = true;
-    if (!silent) localStorage.setItem(OPEN_KEY, '0');
+    if (!silent) IDB.setItem(OPEN_KEY, '0');
   }
 
   function isShowing() { return !!(box && !box.hidden); }
@@ -286,7 +286,7 @@
     box.classList.toggle('collapsed');
     const fold = box.querySelector('#matFold');
     fold.textContent = box.classList.contains('collapsed') ? '▸' : '▾';
-    localStorage.setItem(OPEN_KEY + '_fold', box.classList.contains('collapsed') ? '1' : '0');
+    IDB.setItem(OPEN_KEY + '_fold', box.classList.contains('collapsed') ? '1' : '0');
   }
 
   /* AI 稿版本菜单 */
@@ -513,7 +513,7 @@
     });
 
     /* 恢复折叠状态 */
-    if (localStorage.getItem(OPEN_KEY + '_fold') === '1') {
+    if (IDB.getItem(OPEN_KEY + '_fold') === '1') {
       box.classList.add('collapsed');
       box.querySelector('#matFold').textContent = '▸';
     }
@@ -535,7 +535,7 @@
     bindOnce();
     paint();
     /* 记住的开着 → 保持显示（有素材没素材都显示，没素材时是空框） */
-    if (localStorage.getItem(OPEN_KEY) === '1') {
+    if (IDB.getItem(OPEN_KEY) === '1') {
       box.hidden = false;
       const saved = loadPos();
       if (saved) applyPos(box, saved.x, saved.y);
@@ -580,9 +580,9 @@
       if (LEngine.ensureManualDraft) LEngine.ensureManualDraft(book, unit, curIdx);
 
       A.setBusy(null);
-      localStorage.setItem(OPEN_KEY, '1');
+      IDB.setItem(OPEN_KEY, '1');
       /* 刚生成完：强制展开，让用户马上能看到新素材 */
-      localStorage.setItem(OPEN_KEY + '_fold', '0');
+      IDB.setItem(OPEN_KEY + '_fold', '0');
       if (box) {
         box.classList.remove('collapsed');
         const f = box.querySelector('#matFold');
