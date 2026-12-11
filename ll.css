@@ -1681,3 +1681,26 @@ body.dock-hidden #stage,
   color:#d3ecc4;
 }
 .mat-ch:disabled{opacity:.38;cursor:default}
+
+/* ============ 去 AI 味 ============ */
+.hum-btn{
+  color:#7fc98b;
+  border-color:rgba(127,201,139,.35);
+}
+.hum-btn:hover{
+  background:rgba(127,201,139,.14);
+  border-color:rgba(127,201,139,.6);
+  color:#9ee0a8;
+}
+
+/* 版本标签三态配色 */
+.tag-src.tag-manual{
+  background:rgba(255,171,94,.16);
+  color:#ffab5e;
+  border-color:rgba(255,171,94,.30);
+}
+.tag-src.tag-human{
+  background:rgba(127,201,139,.16);
+  color:#7fc98b;
+  border-color:rgba(127,201,139,.34);
+}
