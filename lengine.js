@@ -67,8 +67,14 @@
       f.people.forEach(p => {
         const bits = [p.name, p.gender === '男' || p.gender === '女' ? p.gender : '', p.age ? p.age + '岁' : '', p.role || '']
           .filter(Boolean).join('｜');
-        L.push(bits + (p.voice ? '｜说话方式：' + p.voice : ''));
+        L.push(bits
+          + (p.voice ? '｜说话方式：' + p.voice : '')
+          + (p.catchphrase ? '｜口头禅：' + p.catchphrase : ''));
       });
+      if (f.people.some(p => p.catchphrase)) {
+        L.push('（口头禅后面写的是它出现的条件或频率限制，按此使用；'
+          + '没写口头禅的人就是没有，不要给他编一个）');
+      }
     }
     if (f.world && f.world.length) {
       L.push('【世界规则】（只读）');
@@ -1048,6 +1054,30 @@
         + calls);
     }
     return parts.join('\n\n');
+  }
+
+  /* ---------- 给人物设计口头禅 ----------
+     只产出「口头禅」这一行的内容，不改人物其他设定 */
+  async function genCatchphrase(book, person, voice, role, rough) {
+    const P = LP.get();
+    let user = LP.fill(P.catchphrase, {
+      name: (person && person.name) || '',
+      gender: (person && person.gender) || '',
+      age: (person && person.age) || '',
+      role: role || (person && person.role) || '',
+      voice: voice || (person && person.voice) || '',
+      rough: rough ? ('作者的想法：' + rough) : ''
+    });
+    /* fill 会把空占位替换成「（无）」，这一行没意义，删掉 */
+    user = user.replace(/^\s*（无）\s*$/gm, '').replace(/\n{3,}/g, '\n\n');
+    const out = await API.chat({ messages: API.buildMessages(P.catchphraseSystem, user) });
+    let t = String(out || '').trim();
+    /* 去掉常见的包裹：代码块、引号、前缀 */
+    t = t.replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, '').trim();
+    t = t.replace(/^(口头禅[:：]\s*)/, '').trim();
+    const firstLine = t.split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
+    if (!firstLine || firstLine === '无') return '';
+    return firstLine;
   }
 
   /* ---------- 去 AI 味：把当前正文改写成自然的中文 ---------- */
@@ -2142,7 +2172,7 @@
     cw, briefText, docOf, bookDoc, unitDoc, splitParts, outlinePlan,
     ensureManualDraft, genPartElements, factsBlock, normPays, extractFsIds, fsPaidBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
     dueForeshadows, foreshadowOutlineRule, draftFsRule, outlineFsPlan,
-    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, checkPartOutput, perfBlock, callsBlock, settingForDraft, autoDraft, joinDraft, splitForPolish, polishInChunks,
+    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, genCatchphrase, checkPartOutput, perfBlock, callsBlock, settingForDraft, autoDraft, joinDraft, splitForPolish, polishInChunks,
     parseCast, parseSpine, parseRelay, applyRelay, parseNewPeople, parseNewWorldRules, fuzzyMatchForeshadow, matchForeshadow, extractFsIds,
     progressAuditData, genAudit, parseStages, sizePlan, parseVolumes, volumePlan, genVolumes, genOneVolume, genSpineRange, autoPhases, normalizePhases, mergeCells, detectRestart,
     renumber, sortByOldIdx, markStale, clearStale, buildUnitsFromSpine, totalWords,
