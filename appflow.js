@@ -132,6 +132,18 @@
         showIssues(b, u, p3 ? p3.body : '');
       };
       ops.appendChild(b2); ops.appendChild(b3);
+
+      /* 去 AI 味：把当前这一稿改写得像人写的，结果另存为新的一稿 */
+      const bHum = el('button', 'mini hum-btn', '✦ 去AI味');
+      bHum.title = '把当前这一稿改掉 AI 腔，结果存为新的一稿（标签显示为绿色「去AI味」）';
+      bHum.onclick = () => {
+        if (A.busy) { toast('正在生成，先等一下'); return; }
+        const cur = (u.steps.draft.parts || [])[idx];
+        const src = cur ? String(cur.body || '').trim() : String(ta.value || '').trim();
+        if (!src) { toast('这一节还是空的'); return; }
+        humanizePart(b, u, idx);
+      };
+      ops.appendChild(bHum);
       box.appendChild(ops);
 
       const wEl = el('div', 'words', '');
@@ -235,10 +247,23 @@
     part.versions.forEach((v, i) => {
       const t = el('button', 'pv-tab' + (part.sel === i ? ' on' : ''));
       t.appendChild(el('span', '', '稿 ' + (i + 1)));
-      /* 来源标记：人工 / AI */
-      const isManual = !!(v.manual || (v.note && v.note.indexOf('人工') >= 0));
-      const srcTag = el('span', 'tag-src', isManual ? '人工' : 'AI');
-      if (isManual) srcTag.style.color = '#ffab5e', srcTag.style.borderColor = 'rgba(255,171,94,.45)';
+      /*
+        来源标记三态：
+          · 人工（橘）
+          · AI（默认灰）
+          · 去AI味（绿）—— 是 AI 生成的，但经过去 AI 味改写
+        判定：manual 优先；否则看 humanized 标记
+      */
+      const isManual = !!v.manual;
+      const isHumanized = !isManual && !!v.humanized;
+      let srcTag;
+      if (isManual) {
+        srcTag = el('span', 'tag-src tag-manual', '人工');
+      } else if (isHumanized) {
+        srcTag = el('span', 'tag-src tag-human', '去AI味');
+      } else {
+        srcTag = el('span', 'tag-src', 'AI');
+      }
       t.appendChild(srcTag);
       t.title = (v.note ? v.note + ' · ' : '') + new Date(v.at || Date.now()).toLocaleString('zh-CN');
       t.onclick = () => {
@@ -544,6 +569,56 @@
     }
   }
 
+  /* ---------- 去 AI 味 ---------- */
+  async function humanizePart(b, u, idx) {
+    if (window.__flushPartEdit) { try { window.__flushPartEdit(); } catch (e) {} }
+    const d = u.steps.draft;
+    const part = (d.parts || [])[idx];
+    const src = String(part ? part.body : '').trim();
+    if (!src) { A.toast('这一节还是空的'); return; }
+
+    const srcChars = LEngine.cw(src);
+    const ctrl = new AbortController();
+    A.setBusy({ ctrl, label: '正在去 AI 味', text: '', mode: 'unit-humanize', partIdx: idx });
+    A.render();
+
+    try {
+      const out = await LEngine.genHumanize(b, u, idx, src, (dl, full) => {
+        A.setBusy(Object.assign({}, A.busy, { text: full }));
+        A.setStream(full); A.updateDock();
+      }, ctrl.signal);
+
+      const text = String(out || '').trim();
+      /* 校验：空 / 被截断 / 掉字太多 都不接受 */
+      if (!text) throw new Error('返回为空，可能被截断了');
+      if (window.__lastTruncated) throw new Error('输出被截断，请重试');
+      const newChars = LEngine.cw(text);
+      if (srcChars > 300 && newChars < srcChars * 0.6) {
+        throw new Error('改写后只剩 ' + newChars + ' 字（原 ' + srcChars + ' 字），丢掉太多内容，已放弃');
+      }
+
+      /* 存成新的一稿：AI 生成 + humanized 标记 */
+      const last = part.versions[part.versions.length - 1];
+      const same = last && String(last.text || '').trim() === text;
+      if (!same) {
+        part.versions.push({
+          text, at: Date.now(),
+          note: '去AI味', manual: false, humanized: true
+        });
+      }
+      part.sel = part.versions.length - 1;
+      part.body = text;
+      part.issues = LCHECK.checkText(b, u, text);
+      d.status = 'ready';
+      Books.save(b);
+      A.setBusy(null); A.render();
+      A.toast('已生成「去AI味」稿（稿 ' + part.versions.length + '）');
+    } catch (e) {
+      A.setBusy(null); A.endStream(); A.render();
+      if (e.name !== 'AbortError') alert('去 AI 味失败：' + e.message);
+    }
+  }
+
   async function autoWrite(b, u) {
     const d = u.steps.draft;
     const plan = LEngine.outlinePlan(LEngine.unitDoc(u, 'outline'));
@@ -840,5 +915,5 @@
     });
   };
 
-  window.FLOW = { renderDraft, genBook, genUnit, genOnePart, autoWrite, polishUnit, approve };
+  window.FLOW = { renderDraft, genBook, genUnit, genOnePart, humanizePart, autoWrite, polishUnit, approve };
 })();
