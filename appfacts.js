@@ -55,6 +55,10 @@
         if (p.firstUnit) line.appendChild(el('span', 'sub', '第' + p.firstUnit + '篇登场'));
         row.appendChild(line);
         if (p.voice) row.appendChild(el('div', 'fi-voice', '说话方式：' + p.voice));
+        if (p.catchphrase) {
+          const cp = el('div', 'fi-catch', '口头禅：' + p.catchphrase);
+          row.appendChild(cp);
+        }
         if (p.status) {
           const st = el('div', 'fi-status');
           st.appendChild(el('span', 'sub', '当前状态：'));
@@ -587,19 +591,121 @@
     });
   }
 
+  /* ---------- 口头禅说明 ---------- */
+  function showCatchHelp() {
+    const host = document.createElement('div');
+    host.className = 'mat-confirm-back';
+    host.innerHTML =
+      '<div class="mat-confirm-card catch-help-card">'
+      + '<h2>口头禅怎么写<button class="close">×</button></h2>'
+      + '<div class="hint">不是每个人物都需要口头禅。大部分人物留空就好——'
+      + '只有那种"一开口就认得出是他"的人才值得加。</div>'
+
+      + '<div class="ch-sec">'
+      + '<h3>两种类型，管法不一样</h3>'
+      + '<div class="ch-type">'
+      + '<b>感叹型</b>　跟着情绪和场景走'
+      + '<div class="ch-ex">例：「哎哟」「我的天」「乖乖」「作孽哟」</div>'
+      + '<div class="ch-fmt">写法：<code>「哎哟」｜吃到好东西、看见值钱货、被人占便宜时</code></div>'
+      + '<div class="ch-tip">要点：<b>必须写清触发条件</b>。不写条件，AI 会每句都带。</div>'
+      + '</div>'
+      + '<div class="ch-type">'
+      + '<b>口癖型</b>　跟句式绑定，几乎每次开口都可能带'
+      + '<div class="ch-ex">例：「不是」「你懂的」「说句实在话」「我跟你说」</div>'
+      + '<div class="ch-fmt">写法：<code>「不是」｜急着辩解时才带，一节最多两次</code></div>'
+      + '<div class="ch-tip">要点：这种<b>不能靠条件控制</b>，只能写频率上限。</div>'
+      + '</div>'
+      + '</div>'
+
+      + '<div class="ch-sec">'
+      + '<h3>三条设计要求</h3>'
+      + '<ol class="ch-list">'
+      + '<li><b>口头禅是人物的标记，不是人物的全部。</b>'
+      + '一个人有口头禅，不代表每次开口都要用。同一节里同一个口头禅最多出现两次，'
+      + '多了就变成漫画人物。</li>'
+      + '<li><b>要服帖人物身份。</b>渔村姑娘不会说「简直了」，老派商人不会说「绝绝子」，'
+      + '年代戏不会说「OK」。口头禅的时代感、地域感、阶层感都要对上。</li>'
+      + '<li><b>宁缺毋滥。</b>写不出贴切的口头禅，就留空。'
+      + '硬凑一个反而会让人物变成标签。</li>'
+      + '</ol>'
+      + '</div>'
+
+      + '<div class="ch-sec">'
+      + '<h3>留空 = 没有口头禅</h3>'
+      + '<p class="ch-p">留空不会让 AI 给他编一个，只会让 AI 不写口头禅。</p>'
+      + '</div>'
+
+      + '<div class="sheet-acts"><button class="primary-btn" id="chOk">知道了</button></div>'
+      + '</div>';
+    document.body.appendChild(host);
+    const close = () => host.remove();
+    host.querySelector('.close').onclick = close;
+    host.querySelector('#chOk').onclick = close;
+    host.onclick = (e) => { if (e.target === host) close(); };
+  }
+
   /* ---------- 编辑人物 ---------- */
   function editPerson(b, i) {
     const p = b.facts.people[i];
+    if (typeof p.catchphrase !== 'string') p.catchphrase = '';
+    const esc = (v) => String(v || '').replace(/"/g, '&quot;');
     let html = `<h2>编辑人物<button class="close">×</button></h2>`;
     const field = (label, key, ph) =>
-      `<div class="field"><label>${label}</label><input data-k="${key}" value="${(p[key] || '').replace(/"/g, '&quot;')}" placeholder="${ph || ''}"></div>`;
+      `<div class="field"><label>${label}</label><input data-k="${key}" value="${esc(p[key])}" placeholder="${ph || ''}"></div>`;
     html += field('姓名', 'name');
     html += `<div class="grid2">${field('性别（男/女）', 'gender')}${field('年龄', 'age')}</div>`;
     html += field('身份', 'role');
     html += field('说话方式（要可执行）', 'voice', '句子很短、先给结论、从不叫对方名字');
-    html += `<div class="field"><label>当前状态（已死/已离场/…）</label><input data-k="status" value="${(p.status || '').replace(/"/g, '&quot;')}" placeholder="例如：已死、已离场、失忆"></div>`;
+    html += `<div class="field">
+      <label>口头禅（可留空）
+        <button class="mini ch-help" id="chHelp">怎么填？</button>
+      </label>
+      <input data-k="catchphrase" id="cpInput" value="${esc(p.catchphrase)}" placeholder="「哎哟」｜吃到好东西、看见值钱货时（留空＝没有口头禅）">
+    </div>`;
+    html += `<div class="ai-fill-box ch-ai">
+      <div class="af-head">
+        <span class="af-title">✦ 让 AI 设计口头禅</span>
+        <span class="af-hint">参考已有人设；只填口头禅，不改其他设定</span>
+      </div>
+      <textarea id="cpRough" rows="2" placeholder="写个大概想法，不写也行。例：想让她带点讨生活的精明，别太土"></textarea>
+      <div class="af-acts">
+        <button class="primary-btn mini" id="cpFill">✦ 补全</button>
+        <span class="af-status" id="cpStatus"></span>
+      </div>
+    </div>`;
+    html += `<div class="field"><label>当前状态（已死/已离场/…）</label><input data-k="status" value="${esc(p.status)}" placeholder="例如：已死、已离场、失忆"></div>`;
     html += `<div class="sheet-acts"><button class="primary-btn" id="saveP">保存</button></div>`;
+
     A.sheet(html, (root) => {
+      root.querySelector('#chHelp').onclick = () => showCatchHelp();
+
+      const cpInp = root.querySelector('#cpInput');
+      const status = root.querySelector('#cpStatus');
+      const rough = root.querySelector('#cpRough');
+
+      root.querySelector('#cpFill').onclick = async () => {
+        const voice = (root.querySelector('[data-k="voice"]').value || '').trim();
+        if (!voice) {
+          status.textContent = '先填「说话方式」，AI 才有依据';
+          root.querySelector('[data-k="voice"]').focus();
+          return;
+        }
+        if (!window.API) { status.textContent = '接口未就绪'; return; }
+        status.textContent = '生成中…';
+        const btn = root.querySelector('#cpFill');
+        btn.disabled = true;
+        try {
+          const text = await LEngine.genCatchphrase(b, p, voice,
+            (root.querySelector('[data-k="role"]').value || '').trim(),
+            rough.value.trim());
+          cpInp.value = String(text || '').trim();
+          status.textContent = '已补全，检查后点保存';
+        } catch (e) {
+          status.textContent = '失败：' + (e.message || e);
+        }
+        btn.disabled = false;
+      };
+
       root.querySelector('#saveP').onclick = () => {
         root.querySelectorAll('[data-k]').forEach(inp => {
           p[inp.dataset.k] = inp.value.trim();
