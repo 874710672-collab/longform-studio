@@ -1704,3 +1704,15 @@ body.dock-hidden #stage,
   color:#7fc98b;
   border-color:rgba(127,201,139,.34);
 }
+
+/* AI 稿菜单里的「去AI味」项 */
+.mat-menu-item.hum-item{
+  color:#7fc98b;
+}
+.mat-menu-item.hum-item:hover{
+  background:rgba(127,201,139,.14);
+}
+.mat-menu-item.hum-item.on{
+  background:rgba(127,201,139,.20);
+  color:#9ee0a8;
+}
