@@ -7,6 +7,12 @@
 
   function cur() { return A.cur; }
 
+  /* 事实表当前分区：people / world / items / fs / time
+     存在 localStorage（界面偏好，不是书的数据） */
+  const TAB_KEY = 'll_facts_tab_v1';
+  let factsTab = 'people';
+  try { factsTab = IDB.getItem(TAB_KEY) || 'people'; } catch (e) {}
+
   function renderFacts() {
     const b = cur();
     if (!b) { A.setView('home'); A.render(); return; }
@@ -25,18 +31,33 @@
     top.appendChild(h);
     top.appendChild(el('div', 'hint', '这张表是所有单元共用的底座。只增不改——改了就前后对不上。'));
 
-    const nav = el('div', 'list-acts');
-    const back = el('button', 'mini', '◈ 全书层');
-    back.onclick = () => { A.setView('book'); A.render(); };
-    const bunits = el('button', 'mini', '▤ 单元列表');
-    bunits.onclick = () => { A.setView('units'); A.render(); };
-    const baudit = el('button', 'mini', '◎ 进度对账');
-    baudit.onclick = () => { A.setView('audit'); A.render(); };
-    nav.appendChild(back); nav.appendChild(bunits); nav.appendChild(baudit);
+    /* 五个分区标签 */
+    const nav = el('div', 'fi-tabs');
+    const TABS = [
+      { k: 'people', label: '人物', n: peopleN },
+      { k: 'world',  label: '世界规则', n: worldN },
+      { k: 'items',  label: '关键道具', n: itemsN },
+      { k: 'fs',     label: '伏笔账', n: openFs },
+      { k: 'time',   label: '时间线', n: (f.anchors || []).length }
+    ];
+    if (!TABS.some(t => t.k === factsTab)) factsTab = 'people';
+    TABS.forEach(t => {
+      const btn = el('button', 'fi-tab' + (factsTab === t.k ? ' on' : ''));
+      btn.appendChild(el('span', '', t.label));
+      if (t.n) btn.appendChild(el('span', 'fi-tab-n', String(t.n)));
+      btn.onclick = () => {
+        if (factsTab === t.k) return;
+        factsTab = t.k;
+        try { IDB.setItem(TAB_KEY, factsTab); } catch (e) {}
+        A.render();
+      };
+      nav.appendChild(btn);
+    });
     top.appendChild(nav);
     stage.appendChild(top);
 
     /* 人物 */
+    if (factsTab === 'people') {
     const pc = el('div', 'card');
     const ph = el('h3', '', '人物');
     ph.appendChild(el('span', 'tag', peopleN ? String(peopleN) : '空'));
@@ -82,8 +103,10 @@
       });
     }
     stage.appendChild(pc);
+    }
 
     /* 世界规则 */
+    if (factsTab === 'world') {
     const wc = el('div', 'card');
     const wh = el('h3', '', '世界规则');
     wh.appendChild(el('span', 'tag', worldN ? String(worldN) : '空'));
@@ -119,11 +142,13 @@
       wc.appendChild(row);
     });
     stage.appendChild(wc);
+    }
 
     /* 关键道具 */
-    appItemsCard(f, b);
+    if (factsTab === 'items') appItemsCard(f, b);
 
     /* 伏笔 */
+    if (factsTab === 'fs') {
     const fc = el('div', 'card');
     const fh = el('h3', '', '伏笔账');
     fh.appendChild(el('span', 'tag', (b.foreshadow || []).length + ' 条 · 待收 ' + openFs));
@@ -187,8 +212,10 @@
       });
     }
     stage.appendChild(fc);
+    }
 
     /* 时间线 */
+    if (factsTab === 'time') {
     const ac = el('div', 'card');
     const ah = el('h3', '', '时间线');
     const anchors = (f.anchors || []).slice().sort((x, y) => x.unit - y.unit);
@@ -234,6 +261,7 @@
       ac.appendChild(tl);
     }
     stage.appendChild(ac);
+    }
   }
 
   /* 时间线锚点去重：每个单元只保留一条 */
