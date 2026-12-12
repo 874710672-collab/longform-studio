@@ -1828,3 +1828,106 @@ body.dock-hidden #stage,
   background:rgba(185,166,255,.22);
   color:#d6ccff;
 }
+
+/* ============ 剧情发散（appidea.js） ============ */
+.idea-btn{
+  border-color:rgba(120,220,180,.4) !important;
+  color:#7fd6b0 !important;
+}
+.idea-card{
+  max-width:560px;
+}
+.idea-aim{
+  margin:10px 0 4px;
+}
+.idea-aim-lb{
+  font-size:11.5px;
+  color:var(--sub);
+  margin-bottom:5px;
+}
+.idea-aim-in{
+  width:100%;
+  box-sizing:border-box;
+  padding:8px 10px;
+  font-size:12.5px;
+  line-height:1.5;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  border-radius:8px;
+  color:var(--fg);
+  resize:vertical;
+  font-family:inherit;
+}
+.idea-aim-in:focus{
+  outline:none;
+  border-color:rgba(120,220,180,.5);
+}
+.idea-body{
+  margin-top:10px;
+  flex:1 1 auto;
+  min-height:60px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.idea-wait{
+  padding:22px 0;
+  text-align:center;
+  font-size:12.5px;
+  color:var(--sub);
+}
+.idea-row{
+  display:flex;
+  gap:10px;
+  padding:11px 0;
+  border-bottom:1px solid var(--line);
+}
+.idea-row:last-child{ border-bottom:none; }
+.idea-n{
+  flex:0 0 22px;
+  height:22px;
+  line-height:22px;
+  text-align:center;
+  font-size:11px;
+  border-radius:6px;
+  background:rgba(120,220,180,.14);
+  color:#7fd6b0;
+  font-weight:600;
+}
+.idea-main{ flex:1 1 auto; min-width:0; }
+.idea-dir{
+  font-size:13px;
+  line-height:1.55;
+  color:var(--fg);
+  cursor:pointer;
+}
+.idea-dir:active{ opacity:.6; }
+.idea-tags{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  margin-top:6px;
+}
+.idea-tag{
+  font-size:10px;
+  padding:2px 7px;
+  border-radius:5px;
+  background:rgba(120,220,180,.12);
+  color:#7fd6b0;
+  border:1px solid rgba(120,220,180,.25);
+}
+.idea-tag.press{
+  background:rgba(255,140,140,.1);
+  color:#e88;
+  border-color:rgba(255,140,140,.25);
+}
+.idea-tag.thin{
+  background:transparent;
+  color:var(--sub);
+  border-color:var(--line);
+}
+.idea-why{
+  font-size:11px;
+  color:var(--sub);
+  margin-top:5px;
+  line-height:1.5;
+}
