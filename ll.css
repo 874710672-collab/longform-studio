@@ -1790,3 +1790,41 @@ body.dock-hidden #stage,
   font-weight:600;
   letter-spacing:.3px;
 }
+
+/* ============ 事实表分区标签 ============ */
+.fi-tabs{
+  display:flex;flex-wrap:wrap;gap:6px;
+  margin-top:12px;
+}
+.fi-tab{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:7px 13px;
+  font-size:12.5px;
+  border-radius:9px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  color:var(--sub);
+  cursor:pointer;
+  transition:all .12s;
+}
+.fi-tab:hover{
+  background:rgba(255,255,255,.045);
+  color:var(--fg);
+}
+.fi-tab.on{
+  background:rgba(185,166,255,.16);
+  border-color:rgba(185,166,255,.5);
+  color:#d6ccff;
+  font-weight:600;
+}
+.fi-tab-n{
+  font-size:10px;
+  padding:1px 5px;
+  border-radius:5px;
+  background:rgba(255,255,255,.07);
+  color:var(--sub);
+}
+.fi-tab.on .fi-tab-n{
+  background:rgba(185,166,255,.22);
+  color:#d6ccff;
+}
