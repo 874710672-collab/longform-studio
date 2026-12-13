@@ -152,11 +152,11 @@
     pads.forEach(pd => {
       const t = el('button', 'draft-pad' + (pd.id === b.activePadId ? ' on' : ''));
       t.textContent = pd.name;
-      t.title = '点击切换 · 双击重命名 · 长按删除';
-      /* iOS 的 click 事件不带 detail，自己计时判断双击 */
-      let lastTap = 0;
-      let lp = null;      // 长按计时器
-      let fired = false;  // 长按已触发，吞掉后续 click
+      t.title = '点击切换 · 长按重命名或删除';
+      /* 单击：立即切换（零延迟）
+         长按：弹出菜单（重命名 / 删除），长按触发后吞掉这次 click */
+      let lp = null;       // 长按计时器
+      let fired = false;   // 长按已触发
 
       const cancelLp = () => { if (lp) { clearTimeout(lp); lp = null; } };
 
@@ -166,38 +166,31 @@
         lp = setTimeout(() => {
           lp = null;
           fired = true;
-          removePad(pd);
-        }, 750);
+          padMenu(pd);
+        }, 550);
       }, { passive: true });
       t.addEventListener('touchmove', cancelLp, { passive: true });
       t.addEventListener('touchend', cancelLp);
       t.addEventListener('touchcancel', cancelLp);
 
-      t.oncontextmenu = (ev) => { ev.preventDefault(); };
-
-      t.onclick = (ev) => {
-        if (fired) { fired = false; return; }
-        const now = Date.now();
-        if (now - lastTap < 350) {
-          /* 双击重命名 */
-          lastTap = 0;
-          renamePad(pd);
-          return;
-        }
-        lastTap = now;
-        /* 单击切换（延迟一点点，避免双击时先切走） */
-        setTimeout(() => {
-          if (lastTap === 0) return;   // 已被双击吃掉
-          lastTap = 0;
-          if (pd.id === b.activePadId) return;
-          const cur = activePad(b);
-          const ta = box.querySelector('#draftTa');
-          if (cur && ta) cur.text = ta.value;
-          b.activePadId = pd.id;
-          A.persist();
-          paint();
-        }, 260);
+      /* 桌面端：右键等同长按 */
+      t.oncontextmenu = (ev) => {
+        ev.preventDefault();
+        padMenu(pd);
       };
+
+      t.onclick = () => {
+        if (fired) { fired = false; return; }
+        /* 立即切换，不再等双击 */
+        if (pd.id === b.activePadId) return;
+        const cur = activePad(b);
+        const ta = box.querySelector('#draftTa');
+        if (cur && ta) cur.text = ta.value;
+        b.activePadId = pd.id;
+        A.persist();
+        paint();
+      };
+
       bar.appendChild(t);
     });
     const add = el('button', 'draft-pad-add', '＋');
@@ -261,6 +254,41 @@
     A.persist();
     paint();
     toast('已删除「' + pd.name + '」');
+  }
+
+  /* 长按标签弹出的操作菜单 */
+  function padMenu(pd) {
+    const b = book();
+    if (!b) return;
+    const pads = ensurePads(b);
+    const host = document.createElement('div');
+    host.className = 'mat-confirm-back';
+    host.innerHTML =
+      '<div class="mat-confirm-card pad-menu-card">'
+      + '<h2>' + String(pd.name || '').replace(/</g, '&lt;') + '<button class="close">×</button></h2>'
+      + '<div class="pad-menu">'
+      + '<button class="pad-menu-item" id="padMenuRename">重命名</button>'
+      + (pads.length > 1
+          ? '<button class="pad-menu-item danger" id="padMenuDel">删除这个草稿本</button>'
+          : '<button class="pad-menu-item" disabled>至少留一个，不能删</button>')
+      + '</div>'
+      + '</div>';
+    document.body.appendChild(host);
+    const close = () => host.remove();
+    host.querySelector('.close').onclick = close;
+    host.onclick = (e) => { if (e.target === host) close(); };
+
+    host.querySelector('#padMenuRename').onclick = () => {
+      close();
+      renamePad(pd);
+    };
+    const del = host.querySelector('#padMenuDel');
+    if (del) {
+      del.onclick = () => {
+        close();
+        removePad(pd);
+      };
+    }
   }
 
   /* 重命名：用应用内的输入弹窗（iOS WebView 的 prompt() 不可靠） */
