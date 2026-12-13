@@ -1126,7 +1126,7 @@ body.dock-hidden #stage,
 .draft-float{
   position:fixed;z-index:66;
   width:493px;max-width:calc(100vw - 20px);
-  height:410px;max-height:calc(100vh - 90px);
+  height:533px;max-height:calc(100vh - 90px);
   display:flex;flex-direction:column;
   background:rgba(28,27,33,.97);
   border:1px solid rgba(120,200,255,.42);
@@ -2115,44 +2115,52 @@ textarea.mind-show{
   margin-top:2px;
 }
 
-/* ============ 草稿本标签栏 ============ */
-.draft-tabs{
+/* ============ 草稿本标签栏（悬浮框内，独立命名空间） ============ */
+.draft-pads{
   display:flex;
   flex-wrap:wrap;
+  align-items:center;
   gap:5px;
-  padding:6px 10px 7px;
-  border-bottom:1px solid rgba(255,255,255,.07);
+  padding:6px 10px;
+  flex:0 0 auto;
+  border-bottom:1px solid rgba(120,200,255,.14);
+  margin:0;
 }
-.draft-tab{
-  padding:4px 10px;
-  font-size:11.5px;
+.draft-pad{
+  padding:3px 9px;
+  font-size:11px;
+  line-height:1.5;
   border-radius:6px;
-  background:rgba(255,255,255,.04);
-  border:1px solid rgba(255,255,255,.09);
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.1);
   color:var(--sub);
   cursor:pointer;
   font-family:inherit;
-  max-width:120px;
+  max-width:110px;
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
 }
-.draft-tab:hover{ color:var(--fg); }
-.draft-tab.on{
-  background:rgba(185,166,255,.18);
-  border-color:rgba(185,166,255,.5);
-  color:#d6ccff;
+.draft-pad:hover{ color:var(--fg); }
+.draft-pad.on{
+  background:rgba(120,200,255,.18);
+  border-color:rgba(120,200,255,.5);
+  color:#a9dcff;
   font-weight:600;
 }
-.draft-tab-add{
-  padding:4px 9px;
-  font-size:12px;
+.draft-pad-add{
+  width:22px;height:22px;
+  padding:0;
+  font-size:13px;
+  line-height:1;
   border-radius:6px;
   background:transparent;
-  border:1px dashed rgba(255,255,255,.16);
+  border:1px dashed rgba(255,255,255,.18);
   color:var(--sub);
   cursor:pointer;
   font-family:inherit;
 }
-.draft-tab-add:hover{ color:var(--fg); border-color:rgba(185,166,255,.5); }
-.draft-float.collapsed .draft-tabs{ display:none; }
+.draft-pad-add:hover{ color:#a9dcff; border-color:rgba(120,200,255,.5); }
+.draft-float.collapsed .draft-pads{ display:none; }
+
+/* 高度 1.3 倍：410 → 533 */
