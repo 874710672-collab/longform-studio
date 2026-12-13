@@ -715,10 +715,17 @@
       </div>
     </div>`;
     html += `<div class="field"><label>当前状态（已死/已离场/…）</label><input data-k="status" value="${esc(p.status)}" placeholder="例如：已死、已离场、失忆"></div>`;
+    /* 人物心智：经历区（新增，独立保存，不参与上面的 data-k 收集） */
+    html += `<div id="mindSlot"></div>`;
     html += `<div class="sheet-acts"><button class="primary-btn" id="saveP">保存</button></div>`;
 
     A.sheet(html, (root) => {
       root.querySelector('#chHelp').onclick = () => showCatchHelp();
+
+      /* 挂载经历区（纯新增，MINDPANEL 不存在时跳过） */
+      try {
+        if (window.MINDPANEL) MINDPANEL.mountPersonSection(root.querySelector('#mindSlot'), b, p);
+      } catch (e) {}
 
       const cpInp = root.querySelector('#cpInput');
       const status = root.querySelector('#cpStatus');
