@@ -17,6 +17,7 @@
 
   let box = null;
   let mounted = false;
+  let inputTimer = null;   // 打字防抖计时器（切换稿前要先落盘）
 
   /* 草稿内容存在 book.draftPads（每个书一份，可有多个草稿本）
      老数据只有 book.draftPad 单字符串，迁移成第一条 */
@@ -186,8 +187,11 @@
         const cur = activePad(b);
         const ta = box.querySelector('#draftTa');
         if (cur && ta) cur.text = ta.value;
+        /* 若刚才有待写的打字，先落盘再切，避免内容丢 */
+        if (inputTimer) { clearTimeout(inputTimer); inputTimer = null; A.persist(); }
         b.activePadId = pd.id;
-        A.persist();
+        /* 只改了一个指针，用轻量保存（只更新索引，不重写整本书） */
+        A.persistLight();
         paint();
       };
 
@@ -202,8 +206,10 @@
       const n = pads.length + 1;
       const pd = { id: newPadId(), name: '稿' + n, text: '' };
       pads.push(pd);
+      if (inputTimer) { clearTimeout(inputTimer); inputTimer = null; A.persist(); }
       b.activePadId = pd.id;
-      A.persist();
+      /* 新稿是空文本，整本书内容没变，轻量保存即可 */
+      A.persistLight();
       paint();
       setTimeout(() => {
         const inp = box.querySelector('#draftTa');
@@ -430,15 +436,29 @@
       toast('已追加到第 ' + (idx + 1) + ' 节正文末尾');
     };
 
-    let timer = null;
+    const timer = {
+      clear() { if (inputTimer) { clearTimeout(inputTimer); inputTimer = null; } }
+    };
     ta.addEventListener('input', () => {
       const b = book();
       if (!b) return;
       const pd = activePad(b);
       if (pd) pd.text = ta.value;
       box.querySelector('#draftCount').textContent = ta.value.replace(/\s/g, '').length + ' 字';
-      clearTimeout(timer);
-      timer = setTimeout(() => { A.persist(); }, 400);
+      timer.clear();
+      /* 防抖拉长到 1200ms：草稿内容是书的一部分，必须全量写盘，
+         但可以少写几次。松手/失焦/关窗时还有兜底强制保存。 */
+      inputTimer = setTimeout(() => { inputTimer = null; A.persist(); }, 1200);
+    });
+
+    /* 失焦时立即落盘，避免防抖期间关掉悬浮框丢内容 */
+    ta.addEventListener('blur', () => {
+      const b = book();
+      if (!b) return;
+      const pd = activePad(b);
+      if (pd) pd.text = ta.value;
+      timer.clear();
+      A.persist();
     });
 
     if (IDB.getItem(FOLD_KEY) === '1') {
