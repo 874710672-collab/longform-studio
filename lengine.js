@@ -988,7 +988,7 @@
     const partWords = (plan[idx] && plan[idx].words) || Math.round(t.words / Math.max(t.parts, plan.length || t.parts));
     const prevParts = parts.slice(0, idx).filter(Boolean).map(x => x.title + '\n' + x.body).join('\n\n');
     const fsPlan = outlineFsPlan(unitDoc(u, 'outline'), book);
-    const user = LP.fill(P.unitDraft, {
+    let user = LP.fill(P.unitDraft, {
       idx: u.idx + 1,
       topic: unitDoc(u, 'topic'),
       /* 正文只拿「本场怎么演」这一块；老配置没有则回落全文 */
@@ -1005,6 +1005,14 @@
       tailRules: LP.tailRulesBlock(LP.styleRules().length, draftFsRule(fsPlan[idx] || [], dueForeshadows(book, u))),
       feedback: feedbackOf(d)
     });
+    /* 人物心智：开关关闭时 build() 返回空串，user 一个字符都不变。
+       开启且有内容时才在末尾追加。 */
+    try {
+      if (window.MIND) {
+        const mindTxt = MIND.build(book, u);
+        if (mindTxt) user = user + '\n\n' + mindTxt;
+      }
+    } catch (e) {}
     /* 原样留存这次真正发出去的指令（不整理、不解析） */
     try {
       if (window.PROMPTLOG) PROMPTLOG.save(book, u, idx, P.system, user);
