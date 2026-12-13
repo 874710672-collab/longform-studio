@@ -18,13 +18,49 @@
   let box = null;
   let mounted = false;
 
-  /* 草稿内容存在 book.draftPad（每个书一份） */
+  /* 草稿内容存在 book.draftPads（每个书一份，可有多个草稿本）
+     老数据只有 book.draftPad 单字符串，迁移成第一条 */
   function book() { return A.cur; }
 
+  let padSeq = 0;
+  function newPadId() {
+    padSeq++;
+    return 'dp' + Date.now().toString(36) + padSeq.toString(36);
+  }
+
+  function ensurePads(b) {
+    if (!b) return [];
+    if (!Array.isArray(b.draftPads)) {
+      b.draftPads = [];
+      if (typeof b.draftPad === 'string' && b.draftPad.trim()) {
+        b.draftPads.push({ id: newPadId(), name: '稿1', text: b.draftPad });
+      }
+      delete b.draftPad;
+    }
+    if (!b.draftPads.length) {
+      b.draftPads.push({ id: newPadId(), name: '稿1', text: '' });
+    }
+    b.draftPads.forEach(pd => {
+      if (!pd.id) pd.id = newPadId();
+      if (typeof pd.text !== 'string') pd.text = '';
+      if (!pd.name) pd.name = '稿' + (b.draftPads.indexOf(pd) + 1);
+    });
+    /* 活动稿必须存在 */
+    if (!b.activeDraftId || !b.draftPads.some(x => x.id === b.activeDraftId)) {
+      b.activeDraftId = b.draftPads[0].id;
+    }
+    return b.draftPads;
+  }
+
+  function activePad(b) {
+    if (!b) return null;
+    const pads = ensurePads(b);
+    return pads.find(x => x.id === b.activeDraftId) || pads[0];
+  }
+
   function textOf(b) {
-    if (!b) return '';
-    if (typeof b.draftPad !== 'string') b.draftPad = '';
-    return b.draftPad;
+    const pd = activePad(b);
+    return pd ? pd.text : '';
   }
 
   function loadPos() {
@@ -63,6 +99,11 @@
     head.appendChild(clr);
     box.appendChild(head);
 
+    /* 草稿本切换标签（稿1 / 稿2 / ＋） */
+    const tabs = el('div', 'draft-tabs');
+    tabs.id = 'draftTabs';
+    box.appendChild(tabs);
+
     const wrap = el('div', 'draft-body-wrap');
     const ta = el('textarea');
     ta.className = 'draft-ta';
@@ -91,11 +132,99 @@
     const b = book();
     const ta = box.querySelector('#draftTa');
     const cnt = box.querySelector('#draftCount');
+    if (b) ensurePads(b);
     const t = textOf(b);
     if (ta.value !== t) ta.value = t;
     cnt.textContent = t.replace(/\s/g, '').length + ' 字';
     box.classList.toggle('no-book', !b);
     ta.disabled = !b;
+    paintTabs();
+  }
+
+  /* 标签栏 */
+  function paintTabs() {
+    const bar = box.querySelector('#draftTabs');
+    if (!bar) return;
+    bar.innerHTML = '';
+    const b = book();
+    if (!b) return;
+    const pads = ensurePads(b);
+    pads.forEach(pd => {
+      const t = el('button', 'draft-tab' + (pd.id === b.activeDraftId ? ' on' : ''));
+      t.textContent = pd.name;
+      t.title = '单击切换 · 双击重命名';
+      /* 长按删除 */
+      let lp = null;
+      t.addEventListener('touchstart', () => {
+        lp = setTimeout(() => { lp = null; removePad(pd); }, 700);
+      }, { passive: true });
+      t.addEventListener('touchend', () => { if (lp) { clearTimeout(lp); lp = null; } });
+      t.addEventListener('touchmove', () => { if (lp) { clearTimeout(lp); lp = null; } });
+      t.oncontextmenu = (ev) => { ev.preventDefault(); removePad(pd); };
+      t.onclick = (ev) => {
+        if (ev.detail === 2) { renamePad(pd); return; }
+        if (pd.id === b.activeDraftId) return;
+        /* 先落盘当前稿 */
+        const cur = activePad(b);
+        const ta = box.querySelector('#draftTa');
+        if (cur && ta) cur.text = ta.value;
+        b.activeDraftId = pd.id;
+        A.persist();
+        paint();
+      };
+      bar.appendChild(t);
+    });
+    const add = el('button', 'draft-tab-add', '＋');
+    add.title = '新建草稿本';
+    add.onclick = () => {
+      const cur = activePad(b);
+      const ta = box.querySelector('#draftTa');
+      if (cur && ta) cur.text = ta.value;
+      const n = pads.length + 1;
+      const pd = { id: newPadId(), name: '稿' + n, text: '' };
+      pads.push(pd);
+      b.activeDraftId = pd.id;
+      A.persist();
+      paint();
+      setTimeout(() => {
+        const inp = box.querySelector('#draftTa');
+        if (inp) inp.focus();
+      }, 60);
+      toast('已新建「' + pd.name + '」');
+    };
+    bar.appendChild(add);
+  }
+
+  /* 删除草稿本（至少留一个） */
+  function removePad(pd) {
+    const b = book();
+    if (!b) return;
+    const pads = ensurePads(b);
+    if (pads.length <= 1) { toast('至少留一个草稿本'); return; }
+    const hasText = String(pd.text || '').trim();
+    if (hasText && !confirm('删除「' + pd.name + '」？\n\n里面有 ' + pd.text.length + ' 字，删了无法恢复。')) return;
+    const i = pads.findIndex(x => x.id === pd.id);
+    if (i < 0) return;
+    pads.splice(i, 1);
+    if (b.activeDraftId === pd.id) {
+      b.activeDraftId = pads[Math.max(0, i - 1)].id;
+    }
+    A.persist();
+    paint();
+    toast('已删除「' + pd.name + '」');
+  }
+
+  /* 重命名 */
+  function renamePad(pd) {
+    const b = book();
+    if (!b) return;
+    const v = prompt('重命名这个草稿本', pd.name || '');
+    if (v == null) return;
+    const nv = String(v).trim();
+    if (!nv) return;
+    pd.name = nv.slice(0, 12);
+    A.persist();
+    paintTabs();
   }
 
   function show() {
@@ -171,12 +300,13 @@
     box.querySelector('#draftClear').onclick = () => {
       const b = book();
       if (!b) return;
-      if (!String(b.draftPad || '').trim()) { toast('已经是空的'); return; }
-      if (!confirm('清空这本书的草稿？\n\n清空后无法恢复。')) return;
-      b.draftPad = '';
+      const pd = activePad(b);
+      if (!pd || !String(pd.text || '').trim()) { toast('已经是空的'); return; }
+      if (!confirm('清空「' + pd.name + '」？\n\n清空后无法恢复，其他草稿本不受影响。')) return;
+      pd.text = '';
       A.persist();
       paint();
-      toast('已清空');
+      toast('已清空「' + pd.name + '」');
     };
 
     box.querySelector('#draftCopy').onclick = () => {
@@ -213,7 +343,8 @@
     ta.addEventListener('input', () => {
       const b = book();
       if (!b) return;
-      b.draftPad = ta.value;
+      const pd = activePad(b);
+      if (pd) pd.text = ta.value;
       box.querySelector('#draftCount').textContent = ta.value.replace(/\s/g, '').length + ' 字';
       clearTimeout(timer);
       timer = setTimeout(() => { A.persist(); }, 400);
