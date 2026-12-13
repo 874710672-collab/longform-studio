@@ -130,7 +130,8 @@
         row.onclick = () => {
           b.chaptering.sel = c.id;
           drawerOpen = false;
-          A.persist(); A.render();
+          /* 只是切换查看哪一章，轻量保存即可 */
+          A.persistLight(); A.render();
         };
         list.appendChild(row);
       });
