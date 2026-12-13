@@ -1243,7 +1243,9 @@
       t.onclick = () => {
         if (i === s.sel) return;
         s.sel = i;
-        A.persist();
+        /* 只切指针：轻量保存（只写索引），3 秒后或切页时再全量落盘。
+           避免每点一次稿就把整本书重写一遍。 */
+        A.persistLight();
         onPick();
       };
       wrap.appendChild(t);
