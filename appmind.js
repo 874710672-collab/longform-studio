@@ -62,18 +62,16 @@
     leftIn.oninput = () => { e.left = leftIn.value; save(b); };
     row.appendChild(leftIn);
 
-    const showIn = el('input', 'mind-in mind-show');
+    /* 倾向：可以写多条，每行一条。"可能"不是"一定" */
+    const showIn = el('textarea', 'mind-in mind-show');
+    showIn.rows = 2;
     showIn.value = e.show || '';
-    showIn.placeholder = '表现：一个能写出来的动作（听到承诺先笑一下再接话）';
-    const warn = el('div', 'mind-warn', '没有"表现"的条目不会进提示词 —— 表现是唯一真正影响正文的字段');
-    warn.style.display = String(e.show || '').trim() ? 'none' : 'block';
-    showIn.oninput = () => {
-      e.show = showIn.value;
-      save(b);
-      warn.style.display = String(e.show || '').trim() ? 'none' : 'block';
-    };
+    showIn.placeholder = '倾向（可写多条，每行一条，也可以留空）\n例：听到承诺会先笑，不接话\n例：也可能直接问"你确定吗"';
+    showIn.oninput = () => { e.show = showIn.value; save(b); };
     row.appendChild(showIn);
-    row.appendChild(warn);
+
+    const hint = el('div', 'mind-show-hint', '倾向只是参考，AI 不一定会照做。留空也行，经历本身就够用。');
+    row.appendChild(hint);
     return row;
   }
 
@@ -161,8 +159,8 @@
       title.appendChild(add);
       wrap.appendChild(title);
       wrap.appendChild(el('div', 'mind-sec-hint',
-        '经历不出现在正文里，只用来解释人物为什么这样做。' +
-        '「表现」必须是一个能写出来的动作。'));
+        '经历不出现在正文里，是人物为什么这样做的底子。' +
+        '「倾向」写几条可能反应，AI 自己挑，不用每条都写。'));
 
       if (!person.past.length) {
         wrap.appendChild(el('div', 'mind-empty', '还没有经历。留空＝这个人物没有过往可用，不影响写作。'));
