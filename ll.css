@@ -2099,3 +2099,18 @@ body.dock-hidden #stage,
 .mind-kv{ display:flex; gap:5px; align-items:flex-start; }
 .mind-kv .mind-in{ margin-bottom:4px; }
 .mind-add{ font-size:10.5px !important; opacity:.8; }
+
+/* 倾向多行输入 */
+textarea.mind-show{
+  resize:vertical;
+  min-height:74px;
+  line-height:1.55;
+  border-color:rgba(140,180,255,.3) !important;
+}
+.mind-show-hint{
+  font-size:10px;
+  color:var(--sub);
+  opacity:.8;
+  line-height:1.5;
+  margin-top:2px;
+}
