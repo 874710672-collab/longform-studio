@@ -191,7 +191,24 @@
     /* 每稿独立单元列表（兼容老数据） */
     if (window.DRAFTS) DRAFTS.migrate(b);
     if (typeof b.fsSeq !== 'number') b.fsSeq = b.foreshadow.length;
-    if (typeof b.draftPad !== 'string') b.draftPad = '';
+    /* 草稿本：老数据只有单个 draftPad 字符串，迁移成 draftPads 数组第一条 */
+    if (!Array.isArray(b.draftPads)) {
+      b.draftPads = [];
+      if (typeof b.draftPad === 'string' && b.draftPad.trim()) {
+        b.draftPads.push({ id: 'dp0', name: '稿1', text: b.draftPad });
+      }
+      delete b.draftPad;
+    }
+    if (!b.draftPads.length) b.draftPads.push({ id: 'dp0', name: '稿1', text: '' });
+    b.draftPads.forEach((pd, i) => {
+      if (!pd.id) pd.id = 'dp' + i;
+      if (typeof pd.text !== 'string') pd.text = '';
+      if (!pd.name) pd.name = '稿' + (i + 1);
+    });
+    if (!b.activeDraftId || !b.draftPads.some(x => x.id === b.activeDraftId)) {
+      b.activeDraftId = b.draftPads[0].id;
+    }
+    if (!Array.isArray(b.draftPads)) b.draftPads = [];
     if (!b.level) b.level = 'book';
     if (!b.bookStep) b.bookStep = 'book';
     if (!b.steps || typeof b.steps !== 'object') b.steps = {};
