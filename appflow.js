@@ -144,6 +144,27 @@
         humanizePart(b, u, idx);
       };
       ops.appendChild(bHum);
+
+      /* 人物心智开关（新增，关闭时提示词完全不变） */
+      if (window.MINDPANEL) {
+        const bMind = el('button', 'mini mind-btn');
+        const paintMind = () => {
+          const onNow = window.MIND ? MIND.on(b, u) : false;
+          bMind.textContent = onNow ? '✧ 心智 开' : '✧ 心智 关';
+          bMind.classList.toggle('on', onNow);
+        };
+        paintMind();
+        bMind.title = '决定这一节生成正文时，是否把人物经历和本场牌面加入提示词';
+        bMind.onclick = () => {
+          MINDPANEL.openSwitch(b, u);
+        };
+        ops.appendChild(bMind);
+
+        const bCards = el('button', 'mini', '▤ 牌面');
+        bCards.title = '设置这一场谁手上有什么信息（算计的依据）';
+        bCards.onclick = () => MINDPANEL.openCards(b, u);
+        ops.appendChild(bCards);
+      }
       box.appendChild(ops);
 
       const wEl = el('div', 'words', '');
