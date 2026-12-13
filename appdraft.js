@@ -9,7 +9,7 @@
   const toast = A.toast;
 
   const W = 493;
-  const H = 410;
+  const H = 533;
 
   const POS_KEY = 'll_draft_pos_v1';
   const OPEN_KEY = 'll_draft_open_v1';
@@ -100,8 +100,8 @@
     box.appendChild(head);
 
     /* 草稿本切换标签（稿1 / 稿2 / ＋） */
-    const tabs = el('div', 'draft-tabs');
-    tabs.id = 'draftTabs';
+    const tabs = el('div', 'draft-pads');
+    tabs.id = 'draftPads';
     box.appendChild(tabs);
 
     const wrap = el('div', 'draft-body-wrap');
@@ -143,38 +143,64 @@
 
   /* 标签栏 */
   function paintTabs() {
-    const bar = box.querySelector('#draftTabs');
+    const bar = box.querySelector('#draftPads');
     if (!bar) return;
     bar.innerHTML = '';
     const b = book();
     if (!b) return;
     const pads = ensurePads(b);
     pads.forEach(pd => {
-      const t = el('button', 'draft-tab' + (pd.id === b.activePadId ? ' on' : ''));
+      const t = el('button', 'draft-pad' + (pd.id === b.activePadId ? ' on' : ''));
       t.textContent = pd.name;
-      t.title = '单击切换 · 双击重命名';
-      /* 长按删除 */
-      let lp = null;
+      t.title = '点击切换 · 双击重命名 · 长按删除';
+      /* iOS 的 click 事件不带 detail，自己计时判断双击 */
+      let lastTap = 0;
+      let lp = null;      // 长按计时器
+      let fired = false;  // 长按已触发，吞掉后续 click
+
+      const cancelLp = () => { if (lp) { clearTimeout(lp); lp = null; } };
+
       t.addEventListener('touchstart', () => {
-        lp = setTimeout(() => { lp = null; removePad(pd); }, 700);
+        fired = false;
+        cancelLp();
+        lp = setTimeout(() => {
+          lp = null;
+          fired = true;
+          removePad(pd);
+        }, 750);
       }, { passive: true });
-      t.addEventListener('touchend', () => { if (lp) { clearTimeout(lp); lp = null; } });
-      t.addEventListener('touchmove', () => { if (lp) { clearTimeout(lp); lp = null; } });
-      t.oncontextmenu = (ev) => { ev.preventDefault(); removePad(pd); };
+      t.addEventListener('touchmove', cancelLp, { passive: true });
+      t.addEventListener('touchend', cancelLp);
+      t.addEventListener('touchcancel', cancelLp);
+
+      t.oncontextmenu = (ev) => { ev.preventDefault(); };
+
       t.onclick = (ev) => {
-        if (ev.detail === 2) { renamePad(pd); return; }
-        if (pd.id === b.activePadId) return;
-        /* 先落盘当前稿 */
-        const cur = activePad(b);
-        const ta = box.querySelector('#draftTa');
-        if (cur && ta) cur.text = ta.value;
-        b.activePadId = pd.id;
-        A.persist();
-        paint();
+        if (fired) { fired = false; return; }
+        const now = Date.now();
+        if (now - lastTap < 350) {
+          /* 双击重命名 */
+          lastTap = 0;
+          renamePad(pd);
+          return;
+        }
+        lastTap = now;
+        /* 单击切换（延迟一点点，避免双击时先切走） */
+        setTimeout(() => {
+          if (lastTap === 0) return;   // 已被双击吃掉
+          lastTap = 0;
+          if (pd.id === b.activePadId) return;
+          const cur = activePad(b);
+          const ta = box.querySelector('#draftTa');
+          if (cur && ta) cur.text = ta.value;
+          b.activePadId = pd.id;
+          A.persist();
+          paint();
+        }, 260);
       };
       bar.appendChild(t);
     });
-    const add = el('button', 'draft-tab-add', '＋');
+    const add = el('button', 'draft-pad-add', '＋');
     add.title = '新建草稿本';
     add.onclick = () => {
       const cur = activePad(b);
@@ -202,7 +228,30 @@
     const pads = ensurePads(b);
     if (pads.length <= 1) { toast('至少留一个草稿本'); return; }
     const hasText = String(pd.text || '').trim();
-    if (hasText && !confirm('删除「' + pd.name + '」？\n\n里面有 ' + pd.text.length + ' 字，删了无法恢复。')) return;
+    if (!hasText) { doRemove(pd); return; }
+    /* 有内容才确认（用应用内弹窗，iOS 的 confirm 不可靠） */
+    const html =
+      '<div class="mat-confirm-card">'
+      + '<h2>删除「' + pd.name + '」？<button class="close">×</button></h2>'
+      + '<div class="hint">里面有 ' + (pd.text || '').length + ' 字，删了无法恢复。</div>'
+      + '<div class="sheet-acts">'
+      + '<button class="mini" id="padDelNo">取消</button>'
+      + '<button class="primary-btn" id="padDelOk" style="background:#c25a5a">删除</button>'
+      + '</div></div>';
+    const host = document.createElement('div');
+    host.className = 'mat-confirm-back';
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    const close = () => host.remove();
+    host.querySelector('.close').onclick = close;
+    host.querySelector('#padDelNo').onclick = close;
+    host.querySelector('#padDelOk').onclick = () => { close(); doRemove(pd); };
+    host.onclick = (e) => { if (e.target === host) close(); };
+  }
+
+  function doRemove(pd) {
+    const b = book();
+    const pads = ensurePads(b);
     const i = pads.findIndex(x => x.id === pd.id);
     if (i < 0) return;
     pads.splice(i, 1);
@@ -214,17 +263,31 @@
     toast('已删除「' + pd.name + '」');
   }
 
-  /* 重命名 */
+  /* 重命名：用应用内的输入弹窗（iOS WebView 的 prompt() 不可靠） */
   function renamePad(pd) {
     const b = book();
     if (!b) return;
-    const v = prompt('重命名这个草稿本', pd.name || '');
-    if (v == null) return;
-    const nv = String(v).trim();
-    if (!nv) return;
-    pd.name = nv.slice(0, 12);
-    A.persist();
-    paintTabs();
+    const html =
+      '<h2>重命名草稿本<button class="close">×</button></h2>'
+      + '<div class="field"><label>名称（最多 12 字）</label>'
+      + '<input id="padNameIn" maxlength="12" value="' + String(pd.name || '').replace(/"/g, '&quot;') + '"></div>'
+      + '<div class="sheet-acts"><button class="primary-btn" id="padNameOk">保存</button></div>';
+
+    A.sheet(html, (root) => {
+      const inp = root.querySelector('#padNameIn');
+      const ok = () => {
+        const nv = String(inp.value || '').trim();
+        if (!nv) { toast('名字不能为空'); return; }
+        pd.name = nv.slice(0, 12);
+        A.persist();
+        A.closeSheet();
+        paintTabs();
+        toast('已改名为「' + pd.name + '」');
+      };
+      root.querySelector('#padNameOk').onclick = ok;
+      inp.onkeydown = (e) => { if (e.key === 'Enter') ok(); };
+      setTimeout(() => { inp.focus(); inp.select(); }, 80);
+    });
   }
 
   function show() {
