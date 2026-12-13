@@ -127,7 +127,9 @@
       readerKnowledge: [],
       fsSeq: 0,
       drafts: {},               // 每稿独立数据 { draftId: { spine, units, unitId } }
-      activeDraftId: null,      // 当前活动的稿
+      activeDraftId: null,      // 当前活动的稿（推进表版本用）
+      draftPads: [{ id: 'dp0', name: '稿1', text: '' }],  // 草稿本（悬浮框）
+      activePadId: 'dp0',       // 当前活动的草稿本
       level: 'book',            // book | units | unit
       bookStep: 'book',         // book | cast | spine
       unitId: null,
@@ -205,10 +207,9 @@
       if (typeof pd.text !== 'string') pd.text = '';
       if (!pd.name) pd.name = '稿' + (i + 1);
     });
-    if (!b.activeDraftId || !b.draftPads.some(x => x.id === b.activeDraftId)) {
-      b.activeDraftId = b.draftPads[0].id;
+    if (!b.activePadId || !b.draftPads.some(x => x.id === b.activePadId)) {
+      b.activePadId = b.draftPads[0].id;
     }
-    if (!Array.isArray(b.draftPads)) b.draftPads = [];
     if (!b.level) b.level = 'book';
     if (!b.bookStep) b.bookStep = 'book';
     if (!b.steps || typeof b.steps !== 'object') b.steps = {};
