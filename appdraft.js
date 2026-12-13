@@ -46,8 +46,8 @@
       if (!pd.name) pd.name = '稿' + (b.draftPads.indexOf(pd) + 1);
     });
     /* 活动稿必须存在 */
-    if (!b.activeDraftId || !b.draftPads.some(x => x.id === b.activeDraftId)) {
-      b.activeDraftId = b.draftPads[0].id;
+    if (!b.activePadId || !b.draftPads.some(x => x.id === b.activePadId)) {
+      b.activePadId = b.draftPads[0].id;
     }
     return b.draftPads;
   }
@@ -55,7 +55,7 @@
   function activePad(b) {
     if (!b) return null;
     const pads = ensurePads(b);
-    return pads.find(x => x.id === b.activeDraftId) || pads[0];
+    return pads.find(x => x.id === b.activePadId) || pads[0];
   }
 
   function textOf(b) {
@@ -150,7 +150,7 @@
     if (!b) return;
     const pads = ensurePads(b);
     pads.forEach(pd => {
-      const t = el('button', 'draft-tab' + (pd.id === b.activeDraftId ? ' on' : ''));
+      const t = el('button', 'draft-tab' + (pd.id === b.activePadId ? ' on' : ''));
       t.textContent = pd.name;
       t.title = '单击切换 · 双击重命名';
       /* 长按删除 */
@@ -163,12 +163,12 @@
       t.oncontextmenu = (ev) => { ev.preventDefault(); removePad(pd); };
       t.onclick = (ev) => {
         if (ev.detail === 2) { renamePad(pd); return; }
-        if (pd.id === b.activeDraftId) return;
+        if (pd.id === b.activePadId) return;
         /* 先落盘当前稿 */
         const cur = activePad(b);
         const ta = box.querySelector('#draftTa');
         if (cur && ta) cur.text = ta.value;
-        b.activeDraftId = pd.id;
+        b.activePadId = pd.id;
         A.persist();
         paint();
       };
@@ -183,7 +183,7 @@
       const n = pads.length + 1;
       const pd = { id: newPadId(), name: '稿' + n, text: '' };
       pads.push(pd);
-      b.activeDraftId = pd.id;
+      b.activePadId = pd.id;
       A.persist();
       paint();
       setTimeout(() => {
@@ -206,8 +206,8 @@
     const i = pads.findIndex(x => x.id === pd.id);
     if (i < 0) return;
     pads.splice(i, 1);
-    if (b.activeDraftId === pd.id) {
-      b.activeDraftId = pads[Math.max(0, i - 1)].id;
+    if (b.activePadId === pd.id) {
+      b.activePadId = pads[Math.max(0, i - 1)].id;
     }
     A.persist();
     paint();
