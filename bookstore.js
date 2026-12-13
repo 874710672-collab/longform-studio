@@ -157,7 +157,18 @@
     /* 人物字段补齐：口头禅默认空串（老数据零影响） */
     b.facts.people.forEach(pp => {
       if (typeof pp.catchphrase !== 'string') pp.catchphrase = '';
+      /* 人物心智：经历与候选，默认空数组（老数据零影响） */
+      if (!Array.isArray(pp.past)) pp.past = [];
+      if (!Array.isArray(pp.pastPending)) pp.pastPending = [];
     });
+    /* 心智开关，默认关闭（老书打开即关闭，不影响原有流程） */
+    if (!b.mindCfg || typeof b.mindCfg !== 'object') {
+      b.mindCfg = { on: false, unitOverride: {} };
+    }
+    if (typeof b.mindCfg.on !== 'boolean') b.mindCfg.on = false;
+    if (!b.mindCfg.unitOverride || typeof b.mindCfg.unitOverride !== 'object') {
+      b.mindCfg.unitOverride = {};
+    }
     /* 关键道具字段补齐 */
     b.facts.items.forEach((it, i) => {
       if (!it.id) it.id = 'it' + (i + 1);
@@ -171,6 +182,10 @@
       if (!Array.isArray(b[k])) b[k] = [];
     });
     b.units.forEach(migrateUnit);
+    /* 牌面：每个单元一个数组，默认空（空＝不注入） */
+    b.units.forEach(uu => {
+      if (!Array.isArray(uu.sceneCards)) uu.sceneCards = [];
+    });
     /* 推进表格子补 id，单元补 gridId（兼容老数据） */
     if (window.GRID) GRID.migrate(b);
     /* 每稿独立单元列表（兼容老数据） */
