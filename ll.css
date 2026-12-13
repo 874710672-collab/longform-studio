@@ -2164,3 +2164,44 @@ textarea.mind-show{
 .draft-float.collapsed .draft-pads{ display:none; }
 
 /* 高度 1.3 倍：410 → 533 */
+
+/* 草稿本长按菜单 */
+.pad-menu-card{ max-width:320px; }
+.pad-menu{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin-top:4px;
+}
+.pad-menu-item{
+  width:100%;
+  padding:11px 14px;
+  font-size:13px;
+  text-align:left;
+  border-radius:9px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  color:var(--fg);
+  cursor:pointer;
+  font-family:inherit;
+}
+.pad-menu-item:hover{
+  background:rgba(120,200,255,.12);
+  border-color:rgba(120,200,255,.4);
+}
+.pad-menu-item.danger{
+  color:#ff9c9c;
+  border-color:rgba(255,140,140,.28);
+}
+.pad-menu-item.danger:hover{
+  background:rgba(255,120,120,.14);
+  border-color:rgba(255,140,140,.5);
+}
+.pad-menu-item[disabled]{
+  opacity:.4;
+  cursor:default;
+}
+.pad-menu-item[disabled]:hover{
+  background:var(--panel2);
+  border-color:var(--line);
+}
