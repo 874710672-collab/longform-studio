@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v144-pad-perf';
+window.APP_VERSION = 'v145-sel-perf';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -85,8 +85,22 @@ window.APP_VERSION = 'v144-pad-perf';
   }
 
   /* 轻量保存：只改了几个指针（切换版本、切换选中）时用，
-     合并 300ms 内的多次调用为一次写盘，避免连续点击反复重写整本书 */
+     合并 300ms 内的多次调用为一次写盘，避免连续点击反复重写整本书。
+
+     注意：索引里不存 sel 这类指针，所以还要在稍后补一次全量保存，
+     否则刷新后会回到旧的选中稿。全量保存防抖 3 秒，
+     且切视图 / 切步骤 / 页面隐藏时立刻落盘。 */
   let lightTimer = null;
+  let fullTimer = null;
+  let dirtySince = 0;
+
+  function flushPending() {
+    if (fullTimer) { clearTimeout(fullTimer); fullTimer = null; }
+    if (!dirtySince) return;
+    dirtySince = 0;
+    if (cur) { try { Books.save(cur); } catch (e) {} }
+  }
+
   function persistLight() {
     if (!cur) return;
     clearTimeout(lightTimer);
@@ -94,6 +108,15 @@ window.APP_VERSION = 'v144-pad-perf';
       lightTimer = null;
       if (cur && Books.touchIndex) Books.touchIndex(cur);
     }, 300);
+    /* 标记"有指针改动，稍后要真正落盘" */
+    dirtySince = Date.now();
+    if (fullTimer) clearTimeout(fullTimer);
+    fullTimer = setTimeout(() => {
+      fullTimer = null;
+      if (!dirtySince) return;
+      dirtySince = 0;
+      if (cur) { try { Books.save(cur); } catch (e) {} }
+    }, 3000);
   }
   function curUnit() { return cur ? Books.curUnit(cur) : null; }
   function docOf(step) { const v = step.versions[step.sel]; return v ? v.text : ''; }
@@ -1076,6 +1099,8 @@ window.APP_VERSION = 'v144-pad-perf';
   /* 离开页面前把待写的内容真正落盘（切版等轻量改动也要保住） */
   function flushAll() {
     clearTimeout(lightTimer); lightTimer = null;
+    if (fullTimer) { clearTimeout(fullTimer); fullTimer = null; }
+    dirtySince = 0;
     if (cur) Books.save(cur);
   }
   window.addEventListener('pagehide', flushAll);
@@ -1091,18 +1116,26 @@ window.APP_VERSION = 'v144-pad-perf';
     setBusy(b) { busy = b; updateDock(); },
     get app() { return app; },
     get view() { return view; },
-    setView(v) { view = v; },
+    setView(v) {
+      if (v !== view) flushPending();
+      view = v;
+    },
     get curStep() { return curStep; },
-    setCurStep(k) { curStep = k; },
+    setCurStep(k) {
+      if (k !== curStep) flushPending();
+      curStep = k;
+    },
     get curUnitStep() { return curUnitStep; },
     setCurUnitStep(k) {
       if (curUnitStep === 'draft' && k !== 'draft' && window.__draftTouched && cur) {
         window.__draftTouched = false;
         try { Books.save(cur); } catch (e) {}
       }
+      if (k !== curUnitStep) flushPending();
       curUnitStep = k; updateDock();
     },
-    curUnit, docOf, setStream, endStream, persist, fmtTime, openBook, nextUnitStep, syncCur
+    curUnit, docOf, setStream, endStream, persist, fmtTime, openBook, nextUnitStep, syncCur,
+    flushPending, persistLight
   };
 
   /* 启动：等存储层就绪（IndexedDB 预载）再渲染 */
