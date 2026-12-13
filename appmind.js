@@ -281,7 +281,7 @@
       + (st.past ? '' : ' —— 空，不注入')));
     ul.appendChild(el('div', 'mind-what-item',
       '· 本场牌面 ' + st.cards + ' 条' + (st.cards ? '' : ' —— 空，不注入')));
-    ul.appendChild(el('div', 'mind-what-item', '· 使用约束与风格守卫（有内容时自动附带）'));
+    ul.appendChild(el('div', 'mind-what-item', '· 使用约束（有内容时自动附带）'));
     box.appendChild(ul);
     card.appendChild(box);
 
