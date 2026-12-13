@@ -35,12 +35,18 @@
     return !!(cfg && cfg.on);
   }
 
-  /* ---------- 块 1：人物经历 ---------- */
+  /* ---------- 块 1：人物经历 ----------
+     注入条件：只要 what / left / show 任意一项有内容就注入。
+     "没有表现"不再被排除——开关是安全网，不需要在这里自我压制。 */
   function mindBlock(book, unit) {
     const people = (book && book.facts && book.facts.people) || [];
     const lines = [];
     people.forEach(p => {
-      const past = (p.past || []).filter(e => e && e.show && String(e.show).trim());
+      const past = (p.past || []).filter(e => e && (
+        String(e.what || '').trim() ||
+        String(e.left || '').trim() ||
+        String(e.show || '').trim()
+      ));
       if (!past.length) return;
       lines.push('');
       lines.push('■ ' + (p.name || '无名'));
@@ -50,22 +56,27 @@
         const left = String(e.left || '').trim();
         const show = String(e.show || '').trim();
         let s = '· ' + (when ? '[' + when + '] ' : '') + (what || '（未填）');
-        if (left) s += ' → 留下：' + left;
+        if (left) s += ' → ' + left;
         lines.push(s);
-        lines.push('  表现：' + show);
+        /* 表现允许多条（换行或分号分隔），写成"可能"而不是"一定" */
+        if (show) {
+          const items = show.split(/[\n；;]/).map(x => x.trim()).filter(Boolean);
+          items.forEach(t => lines.push('  可能：' + t));
+        }
       });
     });
     if (!lines.length) return '';
-    return '【人物心智】只有以下这些过往，不要发明新的。\n'
+    return '【人物心智】下面是这些人物的底子，只可以依据这些，不要发明新的过往。\n'
       + lines.join('\n').replace(/^\n/, '')
       + '\n\n'
       + '【心智使用原则】\n'
-      + '· 经历不是素材，是解释。它基本不出现在正文里，只决定人物怎么做。\n'
-      + '· 大多数场景不调用经历。只在人物做出"反常选择"时它才起作用。\n'
-      + '· 每节最多一处经历的痕迹，不超过 25 字。\n'
-      + '· 不写"她想起那年……"这类完整段落，不写回忆。\n'
-      + '· 不解释因果（不写"因为被抛弃过，所以她不敢信"）。让读者自己联想。\n'
-      + '· 这一节已经写得满，一律不调用。';
+      + '· 这些是人物为什么这么做的底子，不是素材。不要把它写成背景介绍。\n'
+      + '· 写这个人的选择、语气、反应时，可以依据它——但不要说出来，也不要解释。\n'
+      + '· 它可以在一节里出现多次，但每次都要短，藏在动作、停顿、半句话里。\n'
+      + '· "可能"只是可能，不是每次都要做。同一条不要在同一节里重复用同一个动作。\n'
+      + '· 不写"她想起那年……"这类完整段落，不写回忆，不解释因果\n'
+      + '  （不写"因为被抛弃过，所以她不敢信"）。让读者自己联想。\n'
+      + '· 如果一段里已经出现过两次经历的痕迹，第二次删掉——重复同一道伤口会显得刻意。';
   }
 
   /* ---------- 块 2：这一场的牌面 ---------- */
