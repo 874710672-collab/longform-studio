@@ -2205,3 +2205,19 @@ textarea.mind-show{
   background:var(--panel2);
   border-color:var(--line);
 }
+
+/* 设置页顶部返回条 */
+.sett-back-bar{
+  display:flex;
+  margin:0 0 10px;
+}
+.sett-back{
+  font-size:12px;
+  padding:6px 12px;
+  border-radius:8px;
+  background:var(--panel2);
+  border:1px solid var(--line);
+  color:var(--sub);
+  font-family:inherit;
+}
+.sett-back:hover{ color:var(--fg); border-color:rgba(185,166,255,.5); }
