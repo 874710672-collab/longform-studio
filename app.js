@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v145-sel-perf';
+window.APP_VERSION = 'v146-sett-back';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -578,6 +578,25 @@ window.APP_VERSION = 'v145-sel-perf';
   function renderSettings() {
     const cfg = Store.cfg();
     const raw = Store.rawCfg();
+
+    /* 顶部：返回上一页（进入设置前的那一页） */
+    if (beforeSettings) {
+      const bar = el('div', 'sett-back-bar');
+      const bk = el('button', 'mini sett-back', '← 返回' + (({
+        home: '书架', book: '全书', units: '单元', unit: '单元详情',
+        facts: '事实表', audit: '对账', backup: '备份', grid: '推进表',
+        chapter: '章节'
+      })[beforeSettings] || ''));
+      bk.onclick = () => {
+        const v = beforeSettings;
+        view = v === 'settings' ? 'home' : v;
+        beforeSettings = null;
+        render();
+      };
+      bar.appendChild(bk);
+      stage.appendChild(bar);
+    }
+
     const c = el('div', 'card');
     const h = el('h3', '', '接口设置');
     h.appendChild(el('span', 'tag', '可配置两个接口，随时切换'));
@@ -1081,8 +1100,11 @@ window.APP_VERSION = 'v145-sel-perf';
     if (!cur) return;
     view = 'facts'; render();
   };
+  /* 进入设置页前记下当时的视图，供设置页的「返回」用 */
+  let beforeSettings = null;
   $('#btnSet').onclick = () => {
     if (busy) { toast('正在生成，先等一下'); return; }
+    if (view !== 'settings') beforeSettings = view;
     view = 'settings'; render();
   };
   $('#btnFb').onclick = () => {
