@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v154-cfg-restore';
+window.APP_VERSION = 'v157-drag-sort';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -442,6 +442,7 @@ window.APP_VERSION = 'v154-cfg-restore';
 
     const card = el('div', 'book');
     card.style.setProperty('--h', hue);
+    card.dataset.bid = b.id;
 
     /* 封面主体 */
     const cover = el('div', 'bk-cover');
@@ -490,7 +491,150 @@ window.APP_VERSION = 'v154-cfg-restore';
       if (e.target.closest('button')) return;
       openBook(b.id);
     };
+
+    /* 长按拖动排序 */
+    attachDragSort(card, b);
+
     return card;
+  }
+
+  /* ---------- 书架拖动排序 ----------
+     长按 500ms 进入拖动；拖动时用指针位置找落点，松手后写回 Books.reorder()。
+     · 触摸和鼠标都支持（Pointer Events）
+     · 未进入拖动时松手 → 恢复普通点击
+     · 拖动中给卡片加 class 'dragging'（抬起 + 缩放） */
+  let dragCtx = null;
+
+  function attachDragSort(card, b) {
+    const LP = 500;                       // 长按阈值
+    let timer = null;
+    let start = null;
+    let sup = null;                       // 长按触发后的 suppress click
+
+    const cancelLP = () => { if (timer) { clearTimeout(timer); timer = null; } };
+
+    const begin = (x, y) => {
+      if (dragCtx) return;
+      const r = card.getBoundingClientRect();
+      card.classList.add('dragging');
+      dragCtx = {
+        card, book: b, id: b.id,
+        startX: x, startY: y,
+        lastX: x, lastY: y
+      };
+      /* 把卡片的位置固定为 fixed，跟随手指 */
+      card.style.width = r.width + 'px';
+      card.style.height = r.height + 'px';
+      card.style.position = 'fixed';
+      card.style.left = r.left + 'px';
+      card.style.top = r.top + 'px';
+      card.style.zIndex = '999';
+      card.style.pointerEvents = 'none';
+      /* 占位元素保持原位 */
+      const ph = document.createElement('div');
+      ph.className = 'drag-placeholder';
+      ph.style.width = r.width + 'px';
+      ph.style.height = r.height + 'px';
+      card.parentNode.insertBefore(ph, card.nextSibling);
+      dragCtx.placeholder = ph;
+      if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) {} }
+    };
+
+    const move = (x, y) => {
+      if (!dragCtx || dragCtx.card !== card) return;
+      const dx = x - dragCtx.startX;
+      const dy = y - dragCtx.startY;
+      card.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) scale(1.05)';
+      /* 找落点：用当前指针位置，遍历所有 book 卡片 */
+      const shelf = card.parentNode;
+      const books = [...shelf.querySelectorAll('.book')].filter(c => c !== card);
+      const cx = x, cy = y;
+      let target = null;
+      for (const el of books) {
+        const r = el.getBoundingClientRect();
+        if (cx > r.left && cx < r.right && cy > r.top && cy < r.bottom) { target = el; break; }
+      }
+      if (target) {
+        /* 用相对中心判断：在目标左半边→前面，右半边→后面（网格布局） */
+        const tr = target.getBoundingClientRect();
+        const before = cx < tr.left + tr.width / 2;
+        if (before) shelf.insertBefore(dragCtx.placeholder, target);
+        else shelf.insertBefore(dragCtx.placeholder, target.nextSibling);
+      }
+    };
+
+    const finish = () => {
+      if (!dragCtx || dragCtx.card !== card) return;
+      const ctx = dragCtx;
+      dragCtx = null;
+      card.classList.remove('dragging');
+      card.style.position = '';
+      card.style.left = '';
+      card.style.top = '';
+      card.style.width = '';
+      card.style.height = '';
+      card.style.transform = '';
+      card.style.zIndex = '';
+      card.style.pointerEvents = '';
+      /* 用占位元素的位置来还原 */
+      if (ctx.placeholder && ctx.placeholder.parentNode) {
+        ctx.placeholder.parentNode.insertBefore(card, ctx.placeholder);
+        ctx.placeholder.remove();
+      }
+      /* 写回新顺序 */
+      const shelf = card.parentNode;
+      const ids = [...shelf.querySelectorAll('.book')].map(c => c.dataset.bid).filter(Boolean);
+      if (ids.length) Books.reorder(ids);
+      A.render();
+    };
+
+    /* 长按计时 */
+    const onDown = (ev) => {
+      if (ev.button === 2) return;
+      if (ev.target.closest('button')) return;   /* 按钮不参与 */
+      start = { x: ev.clientX, y: ev.clientY };
+      cancelLP();
+      timer = setTimeout(() => {
+        timer = null;
+        begin(start.x, start.y);
+      }, LP);
+    };
+
+    const onMove = (ev) => {
+      if (dragCtx && dragCtx.card === card) {
+        move(ev.clientX, ev.clientY);
+        ev.preventDefault();
+        return;
+      }
+      /* 长按前移动超过 10px → 取消长按（是滚动） */
+      if (start && timer) {
+        const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+        if (dx * dx + dy * dy > 100) cancelLP();
+      }
+    };
+
+    const onUp = () => {
+      cancelLP();
+      if (dragCtx && dragCtx.card === card) {
+        finish();
+      }
+      start = null;
+    };
+
+    card.addEventListener('pointerdown', (e) => {
+      /* 手指按下后绑定全局 move/up */
+      onDown(e);
+      const mv = (ev) => onMove(ev);
+      const up = () => { onUp(); document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); };
+      document.addEventListener('pointermove', mv, { passive: false });
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
+    });
+
+    /* 右键菜单：桌面端也可以直接拖（可选） */
+    card.addEventListener('contextmenu', (e) => {
+      if (dragCtx) e.preventDefault();
+    });
   }
 
   /* 书封颜色：稳定的色相 */
