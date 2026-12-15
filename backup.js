@@ -106,9 +106,10 @@
   }
 
   /* 执行导入 */
-  function apply(obj, mode) {
+  function apply(obj, mode, opts) {
     const v = validate(obj);
     if (!v.ok) throw new Error(v.msg);
+    const withCfg = !!(opts && opts.withCfg);
 
     /* 兼容三种输入：完整备份 / 旧格式 / 单本书 */
     let incoming;
@@ -147,17 +148,24 @@
       result.added = m.added;
       result.updated = m.updated;
       result.books = m.list.length;
-      /* 合并模式下配置只在本地为空时补 */
+      /* 本地没有配置时自动补上（无需询问） */
       if (incoming.cfg && !IDB.getItem(KEYS.cfg)) {
         IDB.setItem(KEYS.cfg, JSON.stringify(incoming.cfg));
         result.cfgImported = true;
       }
     }
 
-    /* 覆盖模式下，如果本地没有配置而备份里有，也补上 */
+    /* 本地没有配置时自动补上（无需询问） */
     if (mode === 'replace' && incoming.cfg && !IDB.getItem(KEYS.cfg)) {
       IDB.setItem(KEYS.cfg, JSON.stringify(incoming.cfg));
       result.cfgImported = true;
+    }
+
+    /* 用户明确要求「连同配置一起恢复」：覆盖本地配置 */
+    if (withCfg && incoming.cfg) {
+      IDB.setItem(KEYS.cfg, JSON.stringify(incoming.cfg));
+      result.cfgImported = true;
+      result.cfgReplaced = true;
     }
 
     return result;
