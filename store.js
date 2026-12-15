@@ -109,6 +109,33 @@
       const s = raw.slots[i];
       return s ? (s.name || ('接口' + (i + 1))) : '';
     },
+    /* 新增一个空槽位，返回它的下标 */
+    addSlot(name) {
+      const raw = this.rawCfg();
+      /* 默认名取「接口N」里没被占用的最小 N，避免删过之后重名 */
+      let nm = name;
+      if (!nm) {
+        const used = new Set(raw.slots.map(x => x.name));
+        let n = 1;
+        while (used.has('接口' + n)) n++;
+        nm = '接口' + n;
+      }
+      raw.slots.push({ name: nm, baseUrl: '', apiKey: '', model: '' });
+      saveJSON(K_CFG, raw);
+      return raw.slots.length - 1;
+    },
+    /* 删除槽位；不允许删掉最后一个，也不允许删当前使用中的 */
+    removeSlot(i) {
+      const raw = this.rawCfg();
+      if (!(i >= 0 && i < raw.slots.length)) return { ok: false, msg: '不存在' };
+      if (raw.slots.length <= 1) return { ok: false, msg: '至少留一个接口' };
+      if (raw.active === i) return { ok: false, msg: '这是正在使用的接口，请先切到别的再删' };
+      raw.slots.splice(i, 1);
+      /* active 是下标，删的位置在当前之前要左移 */
+      if (raw.active > i) raw.active -= 1;
+      saveJSON(K_CFG, raw);
+      return { ok: true, active: raw.active };
+    },
 
     projects() { const l = loadJSON(K_PROJ, []); if (!Array.isArray(l)) return []; l.forEach(migrate); return l; },
     currentId() { return IDB.getItem(K_CUR) || null; },
