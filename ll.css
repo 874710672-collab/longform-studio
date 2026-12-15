@@ -527,26 +527,16 @@
 .bk-cover{
   position:relative;aspect-ratio:3/4;border-radius:6px 11px 11px 6px;
   overflow:hidden;
-  background:
-    linear-gradient(152deg,
-      hsl(var(--h) 42% 30%) 0%,
-      hsl(var(--h) 38% 22%) 46%,
-      hsl(var(--h) 34% 16%) 100%);
-  box-shadow:
-    0 6px 16px rgba(0,0,0,.42),
-    inset -1px 0 0 rgba(255,255,255,.06);
+  background:hsl(var(--h) 38% 26%);
   display:flex;
-  transition:transform .16s, box-shadow .16s;
+  transition:transform .16s;
 }
-.book:active .bk-cover{transform:scale(.975);box-shadow:0 3px 9px rgba(0,0,0,.5)}
+.book:active .bk-cover{transform:scale(.975)}
 
-/* 书脊 */
+/* 书脊：去掉渐变，留一条深色窄条 */
 .bk-spine{
   position:absolute;left:0;top:0;bottom:0;width:9px;
-  background:linear-gradient(90deg,
-    rgba(0,0,0,.5) 0%,
-    rgba(0,0,0,.16) 55%,
-    rgba(255,255,255,.10) 100%);
+  background:rgba(0,0,0,.28);
   pointer-events:none;
 }
 
@@ -561,7 +551,6 @@
   color:hsl(var(--h) 30% 94%);
   word-break:break-word;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
-  text-shadow:0 1px 2px rgba(0,0,0,.35);
 }
 .bk-genre{
   font-size:10px;color:hsl(var(--h) 26% 76%);
