@@ -93,6 +93,14 @@
       + '<b>☆</b> 锁定这一条，「恢复默认」时不会被删掉。</div>'
       + '<div class="style-list" id="stList"></div>'
       + '<button class="mini style-add" id="stAdd">＋ 增加一条</button>'
+      + '<div class="deep-switch">'
+      + '<div class="deep-row">'
+      + '<button class="deep-btn" id="dsToggle"></button>'
+      + '<span class="deep-lbl">细腻描写预设</span>'
+      + '<button class="mini deep-view" id="dsView">看看原文</button>'
+      + '</div>'
+      + '<div class="deep-hint">来自中转站的内置提示词，开启后会附在正文生成的 system 后面。</div>'
+      + '</div>'
       + '<div class="exp-preview" id="stPrev"></div>'
       + '<div class="sheet-acts">'
       + '<button class="ghost-btn" id="stReset">恢复默认三条</button>'
@@ -103,6 +111,39 @@
     document.body.appendChild(host);
 
     const listBox = host.querySelector('#stList');
+    /* 细腻描写开关 */
+    (function () {
+      const tg = host.querySelector('#dsToggle');
+      const vw = host.querySelector('#dsView');
+      const paint = () => {
+        const on = window.DEEPSTYLE && DEEPSTYLE.on();
+        tg.textContent = on ? '开' : '关';
+        tg.classList.toggle('on', !!on);
+      };
+      paint();
+      tg.onclick = () => {
+        if (!window.DEEPSTYLE) return;
+        DEEPSTYLE.set(!DEEPSTYLE.on());
+        paint();
+      };
+      vw.onclick = () => {
+        if (!window.DEEPSTYLE) return;
+        const h = document.createElement('div');
+        h.className = 'mat-confirm-back';
+        h.innerHTML = '<div class="mat-confirm-card deep-view-card">'
+          + '<h2>细腻描写预设 · 原文<button class="close">×</button></h2>'
+          + '<div class="deep-view-text"></div>'
+          + '<div class="sheet-acts"><button class="primary-btn" id="dsvOk">关闭</button></div>'
+          + '</div>';
+        h.querySelector('.deep-view-text').textContent = DEEPSTYLE.TEXT;
+        document.body.appendChild(h);
+        const c = () => h.remove();
+        h.querySelector('.close').onclick = c;
+        h.querySelector('#dsvOk').onclick = c;
+        h.onclick = (e) => { if (e.target === h) c(); };
+      };
+    })();
+
     const prev = host.querySelector('#stPrev');
 
     /* 收集当前所有行 */
