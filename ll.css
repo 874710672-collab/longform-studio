@@ -2291,3 +2291,11 @@ textarea.mind-show{
   border-radius:8px;
   margin-top:8px;
 }
+
+/* 细腻描写：适配版 / 原文 对照 */
+.deep-view-tabs{ display:flex; gap:6px; margin-top:8px; }
+.deep-tab.on{
+  background:rgba(120,220,180,.16);
+  border-color:rgba(120,220,180,.5);
+  color:#7fd6b0;
+}
