@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v146-sett-back';
+window.APP_VERSION = 'v148-slots';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -599,7 +599,7 @@ window.APP_VERSION = 'v146-sett-back';
 
     const c = el('div', 'card');
     const h = el('h3', '', '接口设置');
-    h.appendChild(el('span', 'tag', '可配置两个接口，随时切换'));
+    h.appendChild(el('span', 'tag', '可配置多个接口，随时切换 · 长按接口可删除'));
     c.appendChild(h);
 
     /* ---------- 接口槽位切换 ---------- */
@@ -702,6 +702,41 @@ window.APP_VERSION = 'v146-sett-back';
       });
     }
 
+    /* 长按/右键删除接口（确认后才删） */
+    function confirmDelSlot(i) {
+      const r = Store.rawCfg();
+      const sl = r.slots[i];
+      if (!sl) return;
+      if (r.slots.length <= 1) { toast('至少留一个接口'); return; }
+      if (r.active === i) { toast('这是正在使用的接口，先切到别的再删'); return; }
+      const host = document.createElement('div');
+      host.className = 'mat-confirm-back';
+      host.innerHTML =
+        '<div class="mat-confirm-card">'
+        + '<h2>删除「' + String(sl.name || ('接口' + (i + 1))).replace(/</g, '&lt;') + '」？<button class="close">×</button></h2>'
+        + '<div class="hint">' + (sl.model ? '模型：' + sl.model : '未填模型')
+        + '<br>删了之后要重新填 Base URL / API Key。</div>'
+        + '<div class="sheet-acts">'
+        + '<button class="mini" id="slotDelNo">取消</button>'
+        + '<button class="primary-btn" id="slotDelOk" style="background:#c25a5a">删除</button>'
+        + '</div></div>';
+      document.body.appendChild(host);
+      const close = () => host.remove();
+      host.querySelector('.close').onclick = close;
+      host.querySelector('#slotDelNo').onclick = close;
+      host.onclick = (e) => { if (e.target === host) close(); };
+      host.querySelector('#slotDelOk').onclick = () => {
+        close();
+        const res = Store.removeSlot(i);
+        if (!res.ok) { toast(res.msg); return; }
+        if (editing === i) editing = Math.max(0, i - 1);
+        else if (editing > i) editing -= 1;
+        renderSlotTabs();
+        renderSlotForm();
+        toast('已删除接口');
+      };
+    }
+
     function renderSlotTabs() {
       slotsWrap.innerHTML = '';
       const r = Store.rawCfg();
@@ -710,7 +745,21 @@ window.APP_VERSION = 'v146-sett-back';
         b.appendChild(el('span', 'slot-name', sl.name || ('接口' + (i + 1))));
         b.appendChild(el('span', 'slot-sub', sl.model || '未填模型'));
         if (r.active === i) b.appendChild(el('span', 'slot-badge', '使用中'));
+
+        /* 长按 / 右键：删除这个接口 */
+        let lp = null, fired = false;
+        const cancelLp = () => { if (lp) { clearTimeout(lp); lp = null; } };
+        b.addEventListener('touchstart', () => {
+          fired = false; cancelLp();
+          lp = setTimeout(() => { lp = null; fired = true; confirmDelSlot(i); }, 550);
+        }, { passive: true });
+        b.addEventListener('touchmove', cancelLp, { passive: true });
+        b.addEventListener('touchend', cancelLp);
+        b.addEventListener('touchcancel', cancelLp);
+        b.oncontextmenu = (ev) => { ev.preventDefault(); confirmDelSlot(i); };
+
         b.onclick = () => {
+          if (fired) { fired = false; return; }
           commitSlot();
           editing = i;
           renderSlotTabs();
@@ -718,13 +767,26 @@ window.APP_VERSION = 'v146-sett-back';
         };
         slotsWrap.appendChild(b);
       });
+
+      /* 新增接口 */
+      const add = el('button', 'slot-tab slot-add', '＋');
+      add.title = '新增接口';
+      add.onclick = () => {
+        commitSlot();
+        const ni = Store.addSlot();
+        editing = ni;
+        renderSlotTabs();
+        renderSlotForm();
+        toast('已新增「' + Store.slotName(ni) + '」');
+      };
+      slotsWrap.appendChild(add);
     }
 
     renderSlotTabs();
     renderSlotForm();
 
     /* ---------- 公共参数（两个接口共用） ---------- */
-    c.appendChild(el('div', 'hint', '以下参数两个接口共用'));
+    c.appendChild(el('div', 'hint', '以下参数所有接口共用'));
 
     const tf = el('div', 'field');
     tf.appendChild(el('label', '', '温度'));
