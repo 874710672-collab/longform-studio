@@ -148,19 +148,49 @@
     if (dupN) html += `<div class="kv"><span>其中重名/重复</span><b class="warn-txt">${dupN} 本</b></div>`;
     if (v.warn) html += `<div class="cap-tip thin">${v.warn}</div>`;
 
+    /* 备份里带了接口/文风配置：询问是否一起恢复 */
+    let backupCfg = null;
+    try {
+      if (obj.format === 'longform-studio-backup') backupCfg = obj.data && obj.data.cfg;
+      else if (obj.data && obj.data.cfg) backupCfg = obj.data.cfg;
+    } catch (e) {}
+    const hasLocalCfg = !!IDB.getItem('ts_cfg_v1');
+    const cfgBits = [];
+    if (backupCfg) {
+      const slots = backupCfg.slots || [];
+      const hasKey = slots.some(x => x && (x.apiKey || x.baseUrl || x.model));
+      if (hasKey) cfgBits.push('接口（' + slots.length + ' 个槽位）');
+      if (Array.isArray(backupCfg.styleRules) && backupCfg.styleRules.length) {
+        cfgBits.push('文风规则 ' + backupCfg.styleRules.length + ' 条');
+      }
+      if (backupCfg.deepStyle) cfgBits.push('细腻描写预设');
+      if (backupCfg.ideaAim) cfgBits.push('一句话方向');
+    }
+    if (backupCfg && cfgBits.length) {
+      html += `<div class="cfg-restore-box">`
+        + `<div class="cfg-restore-t">这份备份还带了配置：</div>`
+        + `<div class="cfg-restore-l">${cfgBits.join(' · ')}</div>`
+        + `<label class="cfg-restore-ck"><input type="checkbox" id="cfgRestore"> 连同配置一起恢复（覆盖本机现有的）</label>`
+        + (hasLocalCfg
+            ? `<div class="cap-tip thin">不勾选＝保留本机现在的配置</div>`
+            : `<div class="cap-tip thin">本机还没有配置，会自动恢复</div>`)
+        + `</div>`;
+    }
+
     html += `<div class="hint" style="margin-top:14px">选一种方式：</div>`;
     html += `<div class="menu-list">
       <button class="menu-item" data-mode="merge">⊕ 合并 —— 保留本机已有的，重复的取较新的一份<br><span class="sub">最安全，推荐</span></button>
-      <button class="menu-item danger" data-mode="replace">⇄ 覆盖 —— 清空本机书库，只用备份里的<br><span class="sub">会丢掉本机独有的书（配置会保留）</span></button>
+      <button class="menu-item danger" data-mode="replace">⇄ 覆盖 —— 清空本机书库，只用备份里的<br><span class="sub">会丢掉本机独有的书</span></button>
     </div>`;
 
     A.sheet(html, (root) => {
       root.querySelectorAll('[data-mode]').forEach(btn => {
         btn.onclick = () => {
           const mode = btn.dataset.mode;
+          const ck = root.querySelector('#cfgRestore');
           let res = null;
           try {
-            res = BACKUP.apply(obj, mode);
+            res = BACKUP.apply(obj, mode, { withCfg: !!(ck && ck.checked) });
           } catch (e) {
             alert('导入失败：' + e.message);
             return;
@@ -181,7 +211,8 @@
       html += `<div class="kv"><span>已覆盖</span><b>${res.replaced} 本</b></div>`;
     }
     html += `<div class="kv"><span>现在共</span><b>${res.books} 本</b></div>`;
-    if (res.cfgImported) html += `<div class="cap-tip ok">接口配置也一并恢复了</div>`;
+    if (res.cfgReplaced) html += `<div class="cap-tip ok">配置（接口 / 文风等）已按备份覆盖</div>`;
+    else if (res.cfgImported) html += `<div class="cap-tip ok">接口配置也一并恢复了</div>`;
     html += `<div class="sheet-acts"><button class="primary-btn" id="doneBtn">重新载入</button></div>`;
     A.sheet(html, (root) => {
       root.querySelector('#doneBtn').onclick = () => {
