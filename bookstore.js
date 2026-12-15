@@ -360,6 +360,19 @@
         if (idx[0]) this.setCurrent(idx[0].id); else IDB.removeItem(K_CUR);
       }
     },
+    /* 调整书架顺序：ids 是新的书 id 顺序（只重排索引数组，不重写书内容） */
+    reorder(ids) {
+      if (!Array.isArray(ids)) return false;
+      const idx = loadIndex();
+      const byId = new Map(idx.map(e => [e.id, e]));
+      const out = [];
+      ids.forEach(id => { if (byId.has(id)) { out.push(byId.get(id)); byId.delete(id); } });
+      /* 剩下的（ids 里没有的）接在后面，避免丢失 */
+      byId.forEach(e => out.push(e));
+      saveIndex(out);
+      return true;
+    },
+
     /* 当前单元 */
     curUnit(b) {
       if (!b) return null;
