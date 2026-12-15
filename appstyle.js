@@ -131,11 +131,28 @@
         const h = document.createElement('div');
         h.className = 'mat-confirm-back';
         h.innerHTML = '<div class="mat-confirm-card deep-view-card">'
-          + '<h2>细腻描写预设 · 原文<button class="close">×</button></h2>'
+          + '<h2>细腻描写预设<button class="close">×</button></h2>'
+          + '<div class="deep-view-tabs">'
+          + '<button class="mini deep-tab on" data-k="use">使用中（适配版）</button>'
+          + '<button class="mini deep-tab" data-k="raw">中转站原文</button>'
+          + '</div>'
           + '<div class="deep-view-text"></div>'
           + '<div class="sheet-acts"><button class="primary-btn" id="dsvOk">关闭</button></div>'
           + '</div>';
-        h.querySelector('.deep-view-text').textContent = DEEPSTYLE.TEXT;
+        const box = h.querySelector('.deep-view-text');
+        const show = (k) => {
+          const raw = window.DEEPSTYLE_RAW || '';
+          if (k === 'raw' && raw) box.textContent = raw;
+          else box.textContent = DEEPSTYLE.TEXT;
+        };
+        show('use');
+        h.querySelectorAll('.deep-tab').forEach(t => {
+          t.onclick = () => {
+            h.querySelectorAll('.deep-tab').forEach(x => x.classList.remove('on'));
+            t.classList.add('on');
+            show(t.dataset.k);
+          };
+        });
         document.body.appendChild(h);
         const c = () => h.remove();
         h.querySelector('.close').onclick = c;
