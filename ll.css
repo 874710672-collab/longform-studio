@@ -2221,3 +2221,26 @@ textarea.mind-show{
   font-family:inherit;
 }
 .sett-back:hover{ color:var(--fg); border-color:rgba(185,166,255,.5); }
+
+/* 接口标签栏：可横向滚动，支持多个 */
+.slot-tabs{
+  display:flex;
+  gap:6px;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  padding-bottom:2px;
+}
+.slot-tabs::-webkit-scrollbar{ height:3px; }
+.slot-tabs::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.15); border-radius:2px; }
+.slot-tab{ flex:0 0 auto; min-width:110px; }
+.slot-add{
+  min-width:36px;
+  width:36px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:16px;
+  line-height:1;
+  padding:0;
+}
+.slot-add:hover{ border-color:rgba(185,166,255,.5); color:var(--accent2); }
