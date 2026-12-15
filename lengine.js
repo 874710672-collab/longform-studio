@@ -1013,11 +1013,19 @@
         if (mindTxt) user = user + '\n\n' + mindTxt;
       }
     } catch (e) {}
+    /* 细腻描写预设：开启时追加到 system 末尾（原文原样） */
+    let sys = P.system;
+    try {
+      if (window.DEEPSTYLE) {
+        const ds = DEEPSTYLE.block();
+        if (ds) sys = sys + '\n\n' + ds;
+      }
+    } catch (e) {}
     /* 原样留存这次真正发出去的指令（不整理、不解析） */
     try {
-      if (window.PROMPTLOG) PROMPTLOG.save(book, u, idx, P.system, user);
+      if (window.PROMPTLOG) PROMPTLOG.save(book, u, idx, sys, user);
     } catch (e) {}
-    return API.chat({ messages: API.buildMessages(P.system, user), onDelta, signal });
+    return API.chat({ messages: API.buildMessages(sys, user), onDelta, signal });
   }
 
   /* ---------- 从「出场配置」里取出【本场怎么演】 ----------
