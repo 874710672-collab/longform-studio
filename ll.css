@@ -2310,3 +2310,20 @@ textarea.mind-show{
   accent-color:#b9a6ff;
   flex:0 0 auto;
 }
+
+/* ============ 书架拖动排序 ============ */
+.book.dragging{
+  opacity:.92;
+  transition:none !important;
+  cursor:grabbing;
+}
+.book.dragging .bk-cover{
+  box-shadow:0 10px 26px rgba(0,0,0,.45);
+}
+.book{ touch-action: pan-y; }
+.drag-placeholder{
+  border:1.5px dashed rgba(185,166,255,.45);
+  border-radius:9px;
+  background:rgba(185,166,255,.06);
+  box-sizing:border-box;
+}
