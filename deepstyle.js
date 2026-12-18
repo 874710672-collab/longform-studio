@@ -34,6 +34,8 @@
 【收尾】
 每节让局面有值得往下看的变化，哪怕只是一个人终于说了实话，或一件小事有了新的含义。结尾自然停在一句话、一个动作或一个待回应的局面上。避免强行制造意外、列出选项、总结升华或固定追问下一步。`;
 
+  const TEXT_KEY = 'deepStyleText';   // 用户改过的文本，缺省 = TEXT
+
   function on() {
     try { return !!(Store.cfg() && Store.cfg()[KEY]); } catch (e) { return false; }
   }
@@ -43,10 +45,35 @@
     Store.setCfg(patch);
   }
 
-  /* 给正文生成用：开启时返回这段文本，否则返回空串 */
-  function block() {
-    return on() ? TEXT : '';
+  /* 当前在用的文本：用户改过就用改过的，否则用默认 TEXT */
+  function getText() {
+    try {
+      const c = Store.cfg();
+      if (c && typeof c[TEXT_KEY] === 'string' && c[TEXT_KEY].trim()) return c[TEXT_KEY];
+    } catch (e) {}
+    return TEXT;
   }
 
-  window.DEEPSTYLE = { TEXT, on, set, block };
+  /* 保存用户改过的文本（空 = 回到默认） */
+  function setText(s) {
+    const v = String(s == null ? '' : s);
+    const patch = {};
+    patch[TEXT_KEY] = v.trim() ? v : '';
+    Store.setCfg(patch);
+  }
+
+  /* 是否改过 */
+  function isCustom() {
+    try {
+      const c = Store.cfg();
+      return !!(c && typeof c[TEXT_KEY] === 'string' && c[TEXT_KEY].trim());
+    } catch (e) { return false; }
+  }
+
+  /* 给正文生成用：开启时返回当前文本，否则返回空串 */
+  function block() {
+    return on() ? getText() : '';
+  }
+
+  window.DEEPSTYLE = { TEXT, on, set, block, getText, setText, isCustom };
 })();
