@@ -37,6 +37,17 @@
     stage.appendChild(top);
 
     renderGridBody(b);
+
+    /* 定位：自动滚到当前该关注的格子 + 悬浮定位按钮（与全书主线推进表一致） */
+    if (window.BOOKUI && BOOKUI.spineAutoScroll) {
+      try { BOOKUI.spineAutoScroll(b); } catch (e) {}
+    }
+    if (window.BOOKUI && BOOKUI.spineGotoFab) {
+      try {
+        const fab = BOOKUI.spineGotoFab(b);
+        if (fab && fab.nodeType === 1) document.body.appendChild(fab);
+      } catch (e) {}
+    }
   }
 
   /* 只渲染卡片列表部分（供全书层的推进表那一环复用） */
