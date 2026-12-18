@@ -2504,3 +2504,34 @@ textarea.mind-show{
   min-height:140px;
 }
 .idea-item-edit:focus{ outline:none; border-color:rgba(185,166,255,.7); }
+
+/* 细腻描写预设：编辑框 */
+.deep-edit{
+  width:100%;
+  box-sizing:border-box;
+  margin-top:8px;
+  padding:10px 12px;
+  font-size:12px;
+  line-height:1.75;
+  border-radius:8px;
+  border:1px solid rgba(185,166,255,.4);
+  background:var(--panel2);
+  color:var(--fg);
+  font-family:inherit;
+  resize:vertical;
+  min-height:200px;
+  max-height:50vh;
+  white-space:pre-wrap;
+}
+.deep-edit:focus{ outline:none; border-color:rgba(185,166,255,.7); }
+.deep-edit.raw{
+  border-color:var(--line);
+  color:var(--sub);
+  cursor:default;
+}
+.deep-edit-meta{
+  font-size:10.5px;
+  color:var(--sub);
+  margin-top:5px;
+}
+.deep-edit-acts{ margin-top:10px; }
