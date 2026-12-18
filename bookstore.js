@@ -193,6 +193,15 @@
     /* 每稿独立单元列表（兼容老数据） */
     if (window.DRAFTS) DRAFTS.migrate(b);
     if (typeof b.fsSeq !== 'number') b.fsSeq = b.foreshadow.length;
+    /* 发散构想历史（独立页面用），默认空数组 */
+    if (!Array.isArray(b.ideas)) b.ideas = [];
+    b.ideas.forEach((it, i) => {
+      if (!it.id) it.id = 'id' + i;
+      if (typeof it.text !== 'string') it.text = '';
+      if (!it.at) it.at = 0;
+      if (typeof it.used !== 'boolean') it.used = false;
+    });
+
     /* 草稿本：老数据只有单个 draftPad 字符串，迁移成 draftPads 数组第一条 */
     if (!Array.isArray(b.draftPads)) {
       b.draftPads = [];
