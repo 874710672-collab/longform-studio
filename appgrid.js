@@ -33,6 +33,11 @@
     const back = el('button', 'mini', '◈ 全书层');
     back.onclick = () => { A.setView('book'); A.render(); };
     bar.appendChild(addBtn); bar.appendChild(syncBtn); bar.appendChild(back);
+
+    /* ✦ 发散：进独立的大页面，不绑某个格子 */
+    const ideaBtn = el('button', 'mini idea-btn', '✦ 发散');
+    ideaBtn.onclick = () => { A.setView('ideas'); A.render(); };
+    bar.appendChild(ideaBtn);
     top.appendChild(bar);
     stage.appendChild(top);
 
