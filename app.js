@@ -1,5 +1,5 @@
 /* app.js — 长篇工坊界面与流程控制 */
-window.APP_VERSION = 'v158-grid-goto';
+window.APP_VERSION = 'v159-idea-page';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const el = (tag, cls, txt) => {
@@ -291,6 +291,7 @@ window.APP_VERSION = 'v158-grid-goto';
     if (view === 'facts') { FACTSUI.renderFacts(); updateDock(); return; }
     if (view === 'audit') { AUDITUI.renderAudit(); updateDock(); return; }
     if (view === 'grid') { GRIDUI.renderGrid(); updateDock(); return; }
+    if (view === 'ideas') { IDEAPAGE.render(); updateDock(); return; }
     if (view === 'chapter') { CHAPTERUI.renderChapter(); updateDock(); return; }
     if (view === 'book') { BOOKUI.renderBook(); updateDock(); return; }
     if (view === 'unit') { UNITUI2.renderUnit(); updateDock(); return; }
@@ -299,7 +300,7 @@ window.APP_VERSION = 'v158-grid-goto';
   /* ---------- 底栏 ---------- */
   function updateDock() {
     const hide = () => ['bRevise', 'bRegen', 'bGen', 'bApprove', 'bFb'].forEach(k => { if (els[k]) els[k].hidden = true; });
-    if (!cur || view === 'home' || view === 'units' || view === 'settings' || view === 'facts' || view === 'audit' || view === 'backup' || view === 'grid' || view === 'chapter') { hide(); els.dockInfo.textContent = ''; return; }
+    if (!cur || view === 'home' || view === 'units' || view === 'settings' || view === 'facts' || view === 'audit' || view === 'backup' || view === 'grid' || view === 'chapter' || view === 'ideas') { hide(); els.dockInfo.textContent = ''; return; }
 
     const isUnit = view === 'unit';
     const u = curUnit();
