@@ -1525,5 +1525,6 @@
     toast('诊断功能待接入，可以先自己读一遍');
   }
 
-  window.BOOKUI = { exitLiveEdit, renderBook, feedbackCard, versionTabs, deleteVersion, toggleEdit, copyText };
+  window.BOOKUI = { exitLiveEdit, renderBook, feedbackCard, versionTabs, deleteVersion, toggleEdit, copyText,
+    spineAutoScroll, spineGotoFab, spineTargetStep };
 })();
