@@ -1,14 +1,17 @@
 /* ==========================================================
-   appidea.js —— 剧情发散（爽点方向建议）
+   appidea.js —— 发散构想（独立页面）
    ----------------------------------------------------------
-   设计约束：
-     · 纯新增模块。不改动任何现有代码路径。
-     · 只读：最近 3 格正文、未清债务、在场人物、不许碰。
-     · 只写：不给正文写任何东西，只弹一个建议列表。
+   入口：推进表顶部「✦ 发散」按钮 → view = 'ideas'
+   不再挂在每张格子卡片上。
 
-   入口：推进表格子卡片上的「✦ 发散」按钮（由本模块自己挂载）
-   数据：不落盘，每次现算。唯一落地的是作者的「一句话方向」文本框，
-         用 Store.cfg().ideaAim 存，缺省空串。
+   页面结构：
+     · 爽点（多选，35+3 条）
+     · 人物（多选，从事实表）
+     · 你的想法（文本框）
+     · 参考哪些剧情（勾选，默认最近 3 格已写正文）
+     · [ 发散 ] → 出 1 段「场景一/场景二」的故事概要 → 存进 book.ideas
+
+   历史：book.ideas[] —— { id, at, text, sp[], who[], idea, refs[], used }
    ========================================================== */
 (function () {
   const A = window.APP;
@@ -16,9 +19,7 @@
 
   const AIM_KEY = 'ideaAim';
 
-  /* ---------- 爽点参考表 ----------
-     只作为提示词里的说明文字喂给 AI，不让它在界面上挑。
-     编号与用户那份 45 条一致，方便以后扩展。 */
+  /* ---------- 爽点参考表（编号与用户那份 45 条一致） ---------- */
   const SPT = [
     { n: 1, name: '先抑后扬', hint: '压抑拉到满格再释放' },
     { n: 2, name: '身份揭晓', hint: '信息差被公开' },
@@ -49,7 +50,10 @@
     { n: 33, name: '守护成功', hint: '保住了想保的人' },
     { n: 34, name: '识破伪装', hint: '看穿算计并反制' },
     { n: 35, name: '以弱胜强', hint: '资源劣势靠智谋' },
+    { n: 36, name: '节奏轰炸', hint: '高频爽点密集投放' },
+    { n: 37, name: '重复变奏', hint: '同一爽点换皮反复出现' },
     { n: 38, name: '悬念揭晓', hint: '憋着的谜底打开' },
+    { n: 39, name: '极致简洁', hint: '一句话/一个动作解决复杂问题' },
     { n: 40, name: '对称美感', hint: '伏笔呼应严丝合缝' },
     { n: 41, name: '被看见', hint: '默默付出被承认' },
     { n: 42, name: '被需要', hint: '成为不可替代者' },
@@ -57,11 +61,9 @@
     { n: 44, name: '改变他人命运', hint: '一句话扭转别人人生' },
     { n: 45, name: '自我实现', hint: '成为想成为的人' }
   ];
+  /* 全部可选了（不再硬禁）—— 作者自己选 */
+  const FORBIDDEN = [];
 
-  /* 绝不能由 AI 自主调度的三条：代价太大，只能作者手动定 */
-  const FORBIDDEN = [9, 12, 16];
-
-  /* ---------- 工具 ---------- */
   function el(tag, cls, txt) {
     const d = document.createElement(tag);
     if (cls) d.className = cls;
@@ -69,192 +71,118 @@
     return d;
   }
 
-  /* ---------- 一句话方向 ---------- */
-  function aim() {
-    const c = Store.cfg();
-    return (c && c[AIM_KEY]) || '';
-  }
-  function setAim(v) {
-    const patch = {};
-    patch[AIM_KEY] = v || '';
-    Store.setCfg(patch);
-  }
+  /* ---------- 一句话方向（旧字段，保留） ---------- */
+  function aim() { const c = Store.cfg(); return (c && c[AIM_KEY]) || ''; }
+  function setAim(v) { const p = {}; p[AIM_KEY] = v || ''; Store.setCfg(p); }
 
-  /* ---------- 读最近 n 格正文 ----------
-     正文在单元里。一个格子对应一个单元（GRID.unitOfCell）。
-     只读 body，不读大纲。 */
-  function recentCells(b, n) {
-    const cells = (b.spine || []).slice();
+  /* ---------- 读已写正文的格子 ---------- */
+  function writtenCells(b) {
     const out = [];
-    /* 找出「已有正文」的格子，取最后 n 个 */
-    const written = [];
-    cells.forEach(c => {
+    (b.spine || []).forEach(c => {
       const u = GRID.unitOfCell(b, c);
       if (!u) return;
-      const body = (u.body || '').trim();
+      /* 正文：优先 steps.draft.parts 拼起来，否则用 u.body */
+      let body = '';
+      try {
+        const parts = (u.steps && u.steps.draft && u.steps.draft.parts) || [];
+        body = parts.filter(Boolean).map(p => String(p.body || '')).join('\n\n').trim();
+      } catch (e) {}
+      if (!body) body = String(u.body || '').trim();
       if (!body) return;
-      written.push({ cell: c, unit: u, body });
+      out.push({ cell: c, unit: u, body });
     });
-    written.slice(-n).forEach(w => out.push(w));
     return out;
   }
 
-  /* ---------- 提取债务 ----------
-     从三个来源拼：
-       · foreshadow[] 未回收
-       · 最近几格正文里的「答应/欠/恨」类句子（粗筛，交给 AI 判断）
-       · 事实表人物里带关系备注的（如果有）
-     这里只做轻量结构化，不做 NLP。 */
-  function debts(b, recent) {
-    const L = [];
-    (b.foreshadow || []).forEach(f => {
-      if (f.status === 'open' || f.paidAt == null) {
-        L.push('伏笔 ' + (f.id || '') + '：' + (f.desc || '') +
-               '（第' + (f.plant || '?') + '格埋，计划第' + (f.planPay || '?') + '格收）');
-      }
-    });
-    /* 从最近正文里捞债务线索：不加正则，全文交给 AI 读 */
-    return L;
-  }
+  /* ---------- 页面状态（不落盘，切走再回来重算） ---------- */
+  let sel = { sp: new Set(), who: new Set(), refs: new Set(), idea: '', busy: false };
+  let initedBook = null;
 
-  /* ---------- 在场人物 ----------
-     从最近一格的正文里，用事实表人名做命中统计。
-     这是"谁最近被写到过"，不是严格的"谁在场"，
-     够用作发散提示了。 */
-  function whoRecent(b, recent) {
-    const people = (b.facts && b.facts.people) || [];
-    if (!people.length || !recent.length) return [];
-    const last = recent[recent.length - 1].body;
-    const hit = [];
-    people.forEach(p => {
-      const nm = (p.name || '').trim();
-      if (nm && nm.length >= 2 && last.indexOf(nm) >= 0) {
-        hit.push(nm + (p.role ? '（' + p.role + '）' : ''));
-      }
-    });
-    return hit;
+  function resetSel(b) {
+    sel = { sp: new Set(), who: new Set(), refs: new Set(), idea: '', busy: false };
+    initedBook = b && b.id;
   }
 
   /* ---------- 拼提示词 ---------- */
-  function buildPrompt(b, recent) {
-    const aimTxt = aim();
+  function buildPrompt(b, refs) {
     const blocks = [];
 
-    if (aimTxt) blocks.push('【作者的一句话方向】\n' + aimTxt);
-
-    /* 最近正文：最后一格全文，前两格只给摘要 */
-    if (recent.length) {
-      const last = recent[recent.length - 1];
-      blocks.push('【最近一格（第' + last.cell.step + '格）正文】\n' + last.body.slice(0, 2200));
-      const prev = recent.slice(0, -1);
-      if (prev.length) {
-        blocks.push('【再往前几格】\n' + prev.map(w =>
-          '第' + w.cell.step + '格「' + (w.cell.title || '') + '」：' + w.body.slice(0, 220)
-        ).join('\n'));
-      }
+    /* 选中的爽点 */
+    if (sel.sp.size) {
+      const names = [...sel.sp].map(n => {
+        const s = SPT.find(x => x.n === n);
+        return s ? (s.n + ' ' + s.name) : String(n);
+      });
+      blocks.push('【作者选定的爽点】（必须都用到）\n' + names.join('\n'));
     }
 
-    /* 最近的爽点密度提示：让 AI 知道该压还是该放 */
-    const moodHint = moodLine(recent);
-    if (moodHint) blocks.push('【近几格节奏】\n' + moodHint);
-
-    const d = debts(b, recent);
-    if (d.length) blocks.push('【未清的账】\n' + d.join('\n'));
-
-    const who = whoRecent(b, recent);
-    if (who.length) blocks.push('【最近在场的人】\n' + who.join('、'));
-
-    /* 下一格的「不许碰」 */
-    const cells = b.spine || [];
-    const nextStep = recent.length ? recent[recent.length - 1].cell.step + 1 : 1;
-    const nextCell = cells.find(c => c.step === nextStep) || cells[cells.length - 1];
-    if (nextCell && nextCell.mustNot) {
-      blocks.push('【下一格不许碰】\n' + nextCell.mustNot +
-        '（发散时绝不能给出包含这些内容的方向）');
+    /* 选中的人物 */
+    if (sel.who.size) {
+      blocks.push('【作者指定的人物】（他们必须出场）\n' + [...sel.who].join('、'));
     }
-    if (nextCell) {
-      const n = '第' + nextCell.step + '格';
-      const meta = [];
-      if (nextCell.size) meta.push('档位：' + nextCell.size);
-      if (nextCell.beats) meta.push('计划事件数：' + nextCell.beats);
-      if (nextCell.promote) meta.push('这一格原本要推进：' + nextCell.promote);
-      if (meta.length) blocks.push('【' + n + '的设定】\n' + meta.join('\n'));
+
+    /* 作者的想法 */
+    const ideaTxt = (sel.idea || '').trim();
+    if (ideaTxt) blocks.push('【作者的想法】（必须照做，不能改）\n' + ideaTxt);
+
+    /* 参考剧情 */
+    if (refs.length) {
+      const refText = refs.map(w =>
+        '第' + w.cell.step + '格「' + (w.cell.title || '') + '」\n' + w.body.slice(0, 1200)
+      ).join('\n\n---\n\n');
+      blocks.push('【前面已写的剧情】（参考用）\n' + refText);
+    }
+
+    /* 伏笔 */
+    const fs = (b.foreshadow || []).filter(f => f.status === 'open' || f.paidAt == null);
+    if (fs.length) {
+      blocks.push('【未收的伏笔】\n' + fs.map(f =>
+        (f.id || '') + '：' + (f.desc || '') + '（第' + (f.plant || '?') + '格埋，计划第' + (f.planPay || '?') + '格收）'
+      ).join('\n'));
+    }
+
+    /* 事实表人物 */
+    const people = (b.facts && b.facts.people) || [];
+    if (people.length) {
+      const ps = people.slice(0, 30).map(p =>
+        (p.name || '') + (p.role ? '（' + p.role + '）' : '') + (p.voice ? '：' + p.voice : '')
+      ).join('\n');
+      blocks.push('【已知人物】\n' + ps);
+    }
+
+    /* 世界规则 */
+    const world = (b.facts && b.facts.world) || [];
+    if (world.length) {
+      blocks.push('【世界规则】\n' + world.slice(0, 10).join('\n'));
     }
 
     return blocks.join('\n\n');
   }
 
-  /* 判断最近几格偏"放"还是偏"压"——
-     这里没有可靠的自动判据，用一个保守的启发式：
-     数「关键词密度」（钱、打脸、惊、服、傻眼、傻、愣、怒、笑等等）。
-     结果只作为"提示"，明确标注为推测，AI 自己判断。 */
-  const REL_WORDS = ['万', '赚', '赢', '服', '震惊', '傻眼', '愣', '呆',
-                     '下不来台', '打脸', '认错', '低头', '叹', '惊', '轰动',
-                     '传开', '名声', '服气', '拍手', '得意', '炫耀'];
-  const PRS_WORDS = ['受伤', '失败', '被骗', '亏', '丢脸', '被骂', '被赶',
-                     '被抢', '陷', '危', '难', '怕', '哭', '痛', '失去',
-                     '误会', '算计', '陷害'];
-
-  function moodLine(recent) {
-    if (!recent.length) return '';
-    const lines = [];
-    let rel = 0, prs = 0;
-    recent.forEach(w => {
-      let r = 0, p = 0;
-      REL_WORDS.forEach(k => { r += (w.body.split(k).length - 1); });
-      PRS_WORDS.forEach(k => { p += (w.body.split(k).length - 1); });
-      rel += r; prs += p;
-      lines.push('第' + w.cell.step + '格：释放词约 ' + r + ' 处，压抑词约 ' + p + ' 处');
-    });
-    const sum = '（以下为程序粗筛，仅供你参考，你可以不同意）\n' + lines.join('\n');
-    /* 样本太少时不下判断——1:0 这种微弱差异说明不了任何问题，
-       报"偏放"反而会误导 AI 把下一格错压。 */
-    const total = rel + prs;
-    if (recent.length < 2 || total < 6) {
-      return sum + '\n→ 样本太少，判断不了节奏。下一格由你（AI）读正文自己定。';
-    }
-    if (rel > prs * 2 && rel >= 4) {
-      return sum + '\n→ 看起来最近偏"放"（爽点密集），下一格建议以"压"或"积蓄"为主，不要再给爽点。';
-    }
-    if (prs > rel * 2 && prs >= 4) {
-      return sum + '\n→ 看起来最近偏"压"（一直在憋），下一格适合给一次回报。';
-    }
-    return sum + '\n→ 最近节奏大致持平，下一格可以自由选择压或放。';
-  }
-
-  /* ---------- 调 AI ---------- */
-  async function ask(b, recent) {
-    const SPTLIST = SPT.map(s =>
-      s.n + ' ' + s.name + '（' + s.hint + '）' + (FORBIDDEN.indexOf(s.n) >= 0 ? '【禁用】' : '')
-    ).join('\n');
-
+  async function ask(b, refs) {
     const system =
-      '你是一位常年写网文的作者，现在帮另一个作者想下一步写什么。\n' +
-      '你的任务不是写剧情，而是给出"往哪走"的分岔口。\n\n' +
-      '【你能用的爽点清单】\n' + SPTLIST + '\n\n' +
-      '【你要做的】\n' +
-      '读作者给的原料，给 5 条互不相同的方向。每条只说一件事，具体到"谁做了什么"。\n\n' +
+      '你是一位常年写网文的作者，现在帮另一位作者想一段单元剧的剧情概要。\n' +
+      '你的任务是：基于作者给的爽点、人物、想法，编一个有头有尾的「故事概要」。\n\n' +
+      '【你要写的】\n' +
+      '按「场景一」「场景二」这样分段，写一个完整的小故事，有开头、有发展、有收尾。\n' +
+      '不是大纲（太碎），不是正文（太长），是能看出「这一段有没有戏」的概要。\n\n' +
+      '每段 80-180 字，总共 3-5 段。\n\n' +
       '【硬要求】\n' +
-      '1. 每条必须是"一个动作"或"一次撞见"或"一个意外"，不要写成一整段剧情。\n' +
-      '2. 必须完全服从【下一格不许碰】，出现这些内容的方向直接不要。\n' +
-      '3. 不许用 9、12、16 这三条（代价太大，只由作者手动决定）。\n' +
-      '4. 至少 1 条是"压"（不给主角好处，制造麻烦或损失），最多 4 条是"放"。\n' +
-      '   如果【近几格节奏】显示最近已经偏"放"，就至少 2 条"压"，最多 2 条"放"。\n' +
-      '5. 人名、地名必须用原料里出现过的，不要新造。\n' +
-      '6. 每条要有具体的时间压力或具体的损失/收获，不要写"发生了一些事"。\n\n' +
-      '【输出格式】严格按下面的格式，5 条，不要任何额外说明：\n\n' +
-      '---\n' +
-      '方向：一句话，不超过 40 字\n' +
-      '爽点：编号 名称（压 = 不给主角好处时写「压」）\n' +
-      '在场：谁必须在场\n' +
-      '理由：为什么这条能接上前面，一句话\n' +
-      '---\n' +
-      '（重复 5 次）';
+      '1. 作者选的爽点必须在故事里体现出来；多种爽点要融进同一件事里，不是各写各的。\n' +
+      '2. 作者指定的人物必须出场，而且要有戏份。\n' +
+      '3. 作者的想法是「前提」，必须原样照做，不能改。\n' +
+      '4. 人物名、地名必须用原料里出现过的，不要新造。\n' +
+      '5. 这是一个「能单独成立」的单元故事（有头有尾），不依赖前后文。\n' +
+      '6. 不要写「好的」「以下是」这类话，直接给概要。\n\n' +
+      '【输出格式】严格按下面：\n' +
+      '场景一：<发生的事>\n' +
+      '场景二：<发生的事>\n' +
+      '场景三：<发生的事>\n' +
+      '…';
 
-    const user = buildPrompt(b, recent) +
-      '\n\n现在请给出 5 条方向。';
+    const user = buildPrompt(b, refs) + '\n\n请写出这段故事概要。';
 
-    const out = await API.chat({
+    return await API.chat({
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user }
@@ -262,200 +190,209 @@
       temperature: 0.95,
       maxTokens: 2000
     });
-    return out || '';
   }
 
-  /* ---------- 解析输出 ---------- */
-  function parse(text) {
-    const list = [];
-    const chunks = String(text).split(/^---+\s*$/m);
-    chunks.forEach(ch => {
-      if (!ch || !ch.trim()) return;
-      const g = (k) => {
-        const m = ch.match(new RegExp('^\\s*' + k + '\\s*[:：]\\s*(.+)$', 'm'));
-        return m ? m[1].trim() : '';
+  /* ---------- 渲染页面 ---------- */
+  function render() {
+    const b = A.cur;
+    if (!b) { A.setView('grid'); A.render(); return; }
+    if (!Array.isArray(b.ideas)) b.ideas = [];
+    if (initedBook !== b.id) resetSel(b);
+
+    const stage = document.getElementById('stage');
+    /* 独立页面自己渲染：先清空 stage（app 的 render() 也会清，但页内重绘不走 app 的 render） */
+    stage.innerHTML = '';
+    const cells = (b.spine || []);
+    const written = writtenCells(b);
+    /* 默认勾选最近 3 格 */
+    if (!sel.refs.size && written.length) {
+      written.slice(-3).forEach(w => sel.refs.add(w.cell.step));
+    }
+
+    const wrap = el('div', 'idea-page');
+
+    /* 顶栏 */
+    const head = el('div', 'idea-head');
+    const backBtn = el('button', 'mini', '← 返回推进表');
+    backBtn.onclick = () => { A.setView('grid'); A.render(); };
+    head.appendChild(backBtn);
+    head.appendChild(el('h2', 'idea-title', '✦ 发散构想'));
+    wrap.appendChild(head);
+
+    const sub = el('div', 'hint', '选爽点、人物，写想法；点发散，得到一段「场景一…场景二…」的故事概要。');
+    wrap.appendChild(sub);
+
+    /* ---- 爽点选择 ---- */
+    wrap.appendChild(el('div', 'idea-sec-t', '爽点（可多选）' + (sel.sp.size ? ' · 已选 ' + sel.sp.size : '')));
+    const spBox = el('div', 'idea-chips');
+    SPT.forEach(s => {
+      const c = el('button', 'idea-chip' + (sel.sp.has(s.n) ? ' on' : ''));
+      c.appendChild(el('span', '', s.n + ' ' + s.name));
+      c.title = s.hint;
+      c.onclick = () => {
+        if (sel.sp.has(s.n)) sel.sp.delete(s.n); else sel.sp.add(s.n);
+        render();
       };
-      const dir = g('方向');
-      if (!dir) return;
-      list.push({
-        dir: dir,
-        sp: g('爽点'),
-        who: g('在场'),
-        why: g('理由')
-      });
+      spBox.appendChild(c);
     });
-    /* 兜底：如果格式没解析出来，按行扒 */
-    if (!list.length) {
-      String(text).split('\n').forEach(line => {
-        const m = line.match(/^\s*(?:\d+[.、)]|[-*•])?\s*(.{6,})$/);
-        if (m && /方向|→/.test(line) === false && m[1].length < 80) {
-          list.push({ dir: m[1].trim(), sp: '', who: '', why: '' });
-        }
+    wrap.appendChild(spBox);
+
+    /* ---- 人物选择 ---- */
+    const people = (b.facts && b.facts.people) || [];
+    if (people.length) {
+      wrap.appendChild(el('div', 'idea-sec-t', '人物（可多选）' + (sel.who.size ? ' · 已选 ' + sel.who.size : '')));
+      const whoBox = el('div', 'idea-chips');
+      people.forEach(p => {
+        const nm = p.name || '（无名）';
+        const c = el('button', 'idea-chip' + (sel.who.has(nm) ? ' on' : ''));
+        c.textContent = nm + (p.role ? '（' + p.role + '）' : '');
+        c.onclick = () => {
+          if (sel.who.has(nm)) sel.who.delete(nm); else sel.who.add(nm);
+          render();
+        };
+        whoBox.appendChild(c);
+      });
+      wrap.appendChild(whoBox);
+    }
+
+    /* ---- 想法 ---- */
+    wrap.appendChild(el('div', 'idea-sec-t', '你的想法（可留空）'));
+    const ta = el('textarea', 'idea-textarea');
+    ta.value = sel.idea || '';
+    ta.rows = 3;
+    ta.placeholder = '例：我想让陈婉清在码头遇到一个认识她爹的人';
+    ta.oninput = () => { sel.idea = ta.value; };
+    wrap.appendChild(ta);
+
+    /* ---- 参考剧情 ---- */
+    if (written.length) {
+      wrap.appendChild(el('div', 'idea-sec-t', '参考哪些剧情（勾选）'));
+      const refBox = el('div', 'idea-refs');
+      written.forEach(w => {
+        const lab = el('label', 'idea-ref-row');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = sel.refs.has(w.cell.step);
+        cb.onchange = () => {
+          if (cb.checked) sel.refs.add(w.cell.step); else sel.refs.delete(w.cell.step);
+          render();
+        };
+        lab.appendChild(cb);
+        const t = el('span', '', '第' + w.cell.step + '格 ' + (w.cell.title || '') + ' · ' + w.body.length + ' 字');
+        lab.appendChild(t);
+        refBox.appendChild(lab);
+      });
+      wrap.appendChild(refBox);
+    }
+
+    /* ---- 发散按钮 ---- */
+    const goWrap = el('div', 'idea-go-wrap');
+    const go = el('button', 'primary-btn', sel.busy ? '发散中…' : '✦ 发散');
+    go.disabled = sel.busy;
+    go.onclick = async () => {
+      if (sel.busy) return;
+      if (!sel.sp.size && !sel.who.size && !(sel.idea || '').trim()) {
+        A.toast('至少选一个爽点、人物，或写点想法');
+        return;
+      }
+      sel.busy = true; render();
+      try {
+        const refs = written.filter(w => sel.refs.has(w.cell.step));
+        const txt = await ask(b, refs);
+        const text = String(txt || '').trim();
+        if (!text) { A.toast('没有返回内容'); sel.busy = false; render(); return; }
+        b.ideas.unshift({
+          id: 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          at: Date.now(),
+          text,
+          sp: [...sel.sp],
+          who: [...sel.who],
+          idea: (sel.idea || '').trim(),
+          refs: [...sel.refs],
+          used: false
+        });
+        sel.busy = false;
+        A.persist(); render();
+        A.toast('已发散，见下方历史');
+      } catch (e) {
+        sel.busy = false; render();
+        A.toast('失败：' + (e && e.message ? e.message : e));
+      }
+    };
+    goWrap.appendChild(go);
+    if (sel.sp.size || sel.who.size || (sel.idea || '').trim()) {
+      const clr = el('button', 'mini', '清空选择');
+      clr.onclick = () => { sel.sp.clear(); sel.who.clear(); sel.idea = ''; render(); };
+      goWrap.appendChild(clr);
+    }
+    wrap.appendChild(goWrap);
+
+    /* ---- 历史 ---- */
+    wrap.appendChild(el('div', 'idea-sec-t', '已发散 ' + b.ideas.length + ' 条'));
+    if (!b.ideas.length) {
+      wrap.appendChild(el('div', 'idea-empty', '还没有发散结果。上面选好爽点/人物，点「✦ 发散」试试。'));
+    } else {
+      b.ideas.forEach(it => {
+        wrap.appendChild(ideaCard(b, it));
       });
     }
-    return list.slice(0, 6);
+
+    stage.appendChild(wrap);
   }
 
-  /* ---------- 界面 ---------- */
-  let busy = false;
+  function fmtTime(t) {
+    if (!t) return '';
+    const d = new Date(t);
+    const z = n => String(n).padStart(2, '0');
+    return d.getMonth() + 1 + '/' + d.getDate() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+  }
 
-  function open(b, forced) {
-    const recent = forced || recentCells(b, 3);
+  function ideaCard(b, it) {
+    const card = el('div', 'idea-item' + (it.used ? ' used' : ''));
 
-    const host = el('div', 'mat-confirm-back');
-    const card = el('div', 'mat-confirm-card idea-card');
-    card.innerHTML =
-      '<h2>✦ 发散下一步' +
-        '<button class="close">×</button>' +
-      '</h2>';
+    const top = el('div', 'idea-item-top');
+    const meta = [];
+    if (it.sp && it.sp.length) meta.push(it.sp.map(n => { const s = SPT.find(x => x.n === n); return s ? n + ' ' + s.name : n; }).join(' · '));
+    if (it.who && it.who.length) meta.push(it.who.join('、'));
+    top.appendChild(el('span', 'idea-item-time', fmtTime(it.at)));
+    if (meta.length) top.appendChild(el('span', 'idea-item-meta', meta.join(' ｜ ')));
+    card.appendChild(top);
 
-    const hint = el('div', 'hint');
-    hint.textContent = recent.length
-      ? '读第 ' + recent.map(w => w.cell.step).join('、') + ' 格正文，给 5 条一句话方向。'
-      : '还没有已写的格子，只能凭一句话方向发散。';
-    card.appendChild(hint);
+    if (it.idea) card.appendChild(el('div', 'idea-item-thought', '想法：' + it.idea));
 
-    /* 一句话方向 */
-    const aimWrap = el('div', 'idea-aim');
-    aimWrap.appendChild(el('div', 'idea-aim-lb', '一句话方向（可留空，随时改）'));
-    const ta = el('textarea', 'idea-aim-in');
-    ta.rows = 2;
-    ta.placeholder = '例：主角要在漕运上站住脚，但每走一步都有人要拿掉他';
-    ta.value = aim();
-    ta.oninput = () => setAim(ta.value);
-    aimWrap.appendChild(ta);
-    card.appendChild(aimWrap);
+    const txt = el('div', 'idea-item-text', it.text || '');
+    card.appendChild(txt);
 
-    const body = el('div', 'idea-body');
-    card.appendChild(body);
+    const ops = el('div', 'idea-item-ops');
+    const useBtn = el('button', 'mini' + (it.used ? ' on' : ''), it.used ? '✓ 已用' : '标为已用');
+    useBtn.onclick = () => { it.used = !it.used; A.persist(); render(); };
+    ops.appendChild(useBtn);
 
-    const acts = el('div', 'sheet-acts');
-    const go = el('button', 'primary-btn', '开始发散');
-    const close2 = el('button', 'mini', '关闭');
-    acts.appendChild(go);
-    acts.appendChild(close2);
-    card.appendChild(acts);
-
-    host.appendChild(card);
-    document.body.appendChild(host);
-
-    const close = () => host.remove();
-    card.querySelector('.close').onclick = close;
-    close2.onclick = close;
-    host.onclick = (e) => { if (e.target === host) close(); };
-
-    go.onclick = async () => {
-      if (busy) return;
-      busy = true;
-      go.disabled = true;
-      go.textContent = '正在发散…';
-      body.innerHTML = '';
-      body.appendChild(el('div', 'idea-wait', 'AI 正在读你的正文…'));
+    const copy = el('button', 'mini', '复制');
+    copy.onclick = () => {
       try {
-        const raw = await ask(b, recent);
-        const list = parse(raw);
-        body.innerHTML = '';
-        if (!list.length) {
-          body.appendChild(el('div', 'idea-wait', 'AI 没给出可用的方向，可以再点一次。'));
-        } else {
-          list.forEach((it, i) => {
-            const row = el('div', 'idea-row');
-            const num = el('div', 'idea-n', String(i + 1));
-            const main = el('div', 'idea-main');
-            const d = el('div', 'idea-dir', it.dir);
-            /* 方向可以直接点，复制到剪贴板方便粘到格子里 */
-            d.title = '点击复制';
-            d.onclick = () => {
-              try {
-                navigator.clipboard.writeText(it.dir);
-                if (window.APP && A.toast) A.toast('已复制');
-              } catch (e) {}
-            };
-            main.appendChild(d);
-            const tags = el('div', 'idea-tags');
-            if (it.sp) tags.appendChild(el('span',
-              'idea-tag' + (/压/.test(it.sp) ? ' press' : ''), it.sp));
-            if (it.who) tags.appendChild(el('span', 'idea-tag thin', '在场：' + it.who));
-            if (tags.childNodes.length) main.appendChild(tags);
-            if (it.why) main.appendChild(el('div', 'idea-why', it.why));
-            row.appendChild(num);
-            row.appendChild(main);
-            body.appendChild(row);
-          });
-        }
-      } catch (e) {
-        body.innerHTML = '';
-        body.appendChild(el('div', 'idea-wait', '失败：' + (e && e.message ? e.message : e)));
-      }
-      busy = false;
-      go.disabled = false;
-      go.textContent = '再来一批';
+        if (window.BOOKUI && BOOKUI.copyText) BOOKUI.copyText(it.text);
+        else navigator.clipboard && navigator.clipboard.writeText(it.text);
+        A.toast('已复制');
+      } catch (e) {}
     };
+    ops.appendChild(copy);
 
-    /* 有已写格子的话，直接开跑，省一次点击 */
-    if (recent.length) go.click();
-  }
-
-  /* ---------- 挂载到格子卡片 ----------
-     用 MutationObserver 被动观察，不改 appgrid.js 一行。
-     每次格子列表重绘完成后，给每张卡片补一个「✦ 发散」按钮。 */
-  const MARK = 'data-idea-btn';
-
-  function injectBtns() {
-    const b = A.cur;
-    if (!b) return;
-    document.querySelectorAll('.grid-card').forEach(card => {
-      if (card.querySelector('[' + MARK + ']')) return;
-      const ops = card.querySelector('.gc-ops');
-      if (!ops) return;
-      const step = parseInt(card.dataset.step || '0', 10);
-      if (!step) return;
-      const btn = el('button', 'mini idea-btn', '✦ 发散');
-      btn.setAttribute(MARK, '1');
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        /* 发散的对象是「这一格之后」，所以先把这一格作锚点 */
-        openFrom(b, step);
-      };
-      ops.appendChild(btn);
-    });
-  }
-
-  /* 指定"从第 step 格的末尾开始发散"——
-     做法：临时把 spines 里 step 之后的正文视为不可见。
-     为了不污染数据，这里换个思路：直接构造一个裁剪过的副本，
-     只给 recentCells 用。copy 是浅结构，正文是字符串引用，很便宜。 */
-  function openFrom(b, step) {
-    const recent = [];
-    (b.spine || []).forEach(c => {
-      if (c.step > step) return;
-      const u = GRID.unitOfCell(b, c);
-      if (!u) return;
-      const body = (u.body || '').trim();
-      if (!body) return;
-      recent.push({ cell: c, unit: u, body });
-    });
-    open(b, recent.slice(-3));
-  }
-
-  /* ---------- 监听重绘 ---------- */
-  function start() {
-    const root = document.getElementById('stage') || document.body;
-    const mo = new MutationObserver(() => {
-      if (A.view === 'grid') injectBtns();
-    });
-    mo.observe(root, { childList: true, subtree: true });
-    /* 首次也挂一次 */
-    setTimeout(injectBtns, 600);
-    /* 切到推进表时也挂 */
-    const origRender = A.render;
-    A.render = function () {
-      const r = origRender.apply(this, arguments);
-      if (A.view === 'grid') setTimeout(injectBtns, 30);
-      return r;
+    const del = el('button', 'mini danger-t', '删除');
+    del.onclick = () => {
+      b.ideas = b.ideas.filter(x => x.id !== it.id);
+      A.persist(); render();
+      A.toast('已删除');
     };
+    ops.appendChild(del);
+    card.appendChild(ops);
+
+    return card;
   }
 
-  window.IDEA = { open: open, start: start, aim: aim, setAim: setAim };
-  start();
+  /* 旧接口保留：其他代码可能引用 */
+  function open(b, forced) { A.setView('ideas'); A.render(); }
+
+  window.IDEA = { open, render, aim, setAim };
+  window.IDEAPAGE = { render };
 })();
