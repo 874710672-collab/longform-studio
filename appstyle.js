@@ -82,6 +82,91 @@
   }
 
   /* ---------- 弹窗 ---------- */
+  /* ---------- 细腻描写预设：可编辑 ---------- */
+  function openDeepEditor() {
+    if (!window.DEEPSTYLE) return;
+    const h = document.createElement('div');
+    h.className = 'mat-confirm-back';
+    h.innerHTML =
+      '<div class="mat-confirm-card deep-view-card">'
+      + '<h2>细腻描写预设<button class="close">×</button></h2>'
+      + '<div class="hint">可以直接改。改完点「保存」，开启时会把这份文本附在正文生成的 system 后面。</div>'
+      + '<div class="deep-view-tabs">'
+      + '<button class="mini deep-tab on" data-k="use">使用中</button>'
+      + '<button class="mini deep-tab" data-k="raw">中转站原文</button>'
+      + '</div>'
+      + '<textarea class="deep-edit" id="deepEditTa" rows="12"></textarea>'
+      + '<div class="deep-edit-meta" id="deepEditMeta"></div>'
+      + '<div class="sheet-acts deep-edit-acts">'
+      + '<button class="ghost-btn" id="deepReset">恢复默认</button>'
+      + '<button class="ghost-btn" id="deepCancel">取消</button>'
+      + '<button class="primary-btn" id="deepSave">保存</button>'
+      + '</div>'
+      + '</div>';
+    document.body.appendChild(h);
+
+    const ta = h.querySelector('#deepEditTa');
+    const meta = h.querySelector('#deepEditMeta');
+    let cur = 'use';
+
+    function paint() {
+      if (cur === 'raw') {
+        ta.value = window.DEEPSTYLE_RAW || '（无原文）';
+        ta.readOnly = true;
+        ta.classList.add('raw');
+        meta.textContent = '中转站原文（只读对照）';
+      } else {
+        ta.value = DEEPSTYLE.getText();
+        ta.readOnly = false;
+        ta.classList.remove('raw');
+        meta.textContent = DEEPSTYLE.isCustom()
+          ? '已自定义 · ' + ta.value.length + ' 字'
+          : '默认文本 · ' + ta.value.length + ' 字';
+      }
+    }
+
+    h.querySelectorAll('.deep-tab').forEach(t => {
+      t.onclick = () => {
+        h.querySelectorAll('.deep-tab').forEach(x => x.classList.remove('on'));
+        t.classList.add('on');
+        cur = t.dataset.k;
+        paint();
+      };
+    });
+
+    ta.oninput = () => {
+      if (cur !== 'use') return;
+      meta.textContent = (DEEPSTYLE.isCustom() ? '已自定义' : '默认文本') + ' · ' + ta.value.length + ' 字（未保存）';
+    };
+
+    h.querySelector('#deepSave').onclick = () => {
+      if (cur !== 'use') { (window.APP && APP.toast) && APP.toast('这是原文对照，切回「使用中」再改'); return; }
+      DEEPSTYLE.setText(ta.value);
+      if (window.APP && APP.toast) APP.toast('已保存');
+      h.remove();
+      /* 如果文风面板还开着，刷新一下它的状态 */
+      if (window.STYLEUI && STYLEUI.refresh) { try { STYLEUI.refresh(); } catch (e) {} }
+    };
+
+    h.querySelector('#deepReset').onclick = () => {
+      if (!confirm('恢复默认文本？你改过的内容会被丢掉。')) return;
+      DEEPSTYLE.setText('');
+      cur = 'use';
+      h.querySelectorAll('.deep-tab').forEach(x => x.classList.remove('on'));
+      const useT = h.querySelector('.deep-tab[data-k="use"]');
+      if (useT) useT.classList.add('on');
+      paint();
+      if (window.APP && APP.toast) APP.toast('已恢复默认');
+    };
+
+    const close = () => h.remove();
+    h.querySelector('.close').onclick = close;
+    h.querySelector('#deepCancel').onclick = close;
+    h.onclick = (e) => { if (e.target === h) close(); };
+
+    paint();
+  }
+
   function open() {
     const host = document.createElement('div');
     host.className = 'mat-confirm-back';
@@ -97,9 +182,9 @@
       + '<div class="deep-row">'
       + '<button class="deep-btn" id="dsToggle"></button>'
       + '<span class="deep-lbl">细腻描写预设</span>'
-      + '<button class="mini deep-view" id="dsView">看看原文</button>'
+      + '<button class="mini deep-view" id="dsView">编辑</button>'
       + '</div>'
-      + '<div class="deep-hint">来自中转站的内置提示词，开启后会附在正文生成的 system 后面。</div>'
+      + '<div class="deep-hint">来自中转站的内置提示词，开启后会附在正文生成的 system 后面。可以点「编辑」改它。</div>'
       + '</div>'
       + '<div class="exp-preview" id="stPrev"></div>'
       + '<div class="sheet-acts">'
@@ -126,39 +211,8 @@
         DEEPSTYLE.set(!DEEPSTYLE.on());
         paint();
       };
-      vw.onclick = () => {
-        if (!window.DEEPSTYLE) return;
-        const h = document.createElement('div');
-        h.className = 'mat-confirm-back';
-        h.innerHTML = '<div class="mat-confirm-card deep-view-card">'
-          + '<h2>细腻描写预设<button class="close">×</button></h2>'
-          + '<div class="deep-view-tabs">'
-          + '<button class="mini deep-tab on" data-k="use">使用中（适配版）</button>'
-          + '<button class="mini deep-tab" data-k="raw">中转站原文</button>'
-          + '</div>'
-          + '<div class="deep-view-text"></div>'
-          + '<div class="sheet-acts"><button class="primary-btn" id="dsvOk">关闭</button></div>'
-          + '</div>';
-        const box = h.querySelector('.deep-view-text');
-        const show = (k) => {
-          const raw = window.DEEPSTYLE_RAW || '';
-          if (k === 'raw' && raw) box.textContent = raw;
-          else box.textContent = DEEPSTYLE.TEXT;
-        };
-        show('use');
-        h.querySelectorAll('.deep-tab').forEach(t => {
-          t.onclick = () => {
-            h.querySelectorAll('.deep-tab').forEach(x => x.classList.remove('on'));
-            t.classList.add('on');
-            show(t.dataset.k);
-          };
-        });
-        document.body.appendChild(h);
-        const c = () => h.remove();
-        h.querySelector('.close').onclick = c;
-        h.querySelector('#dsvOk').onclick = c;
-        h.onclick = (e) => { if (e.target === h) c(); };
-      };
+      vw.onclick = () => openDeepEditor();
+
     })();
 
     const prev = host.querySelector('#stPrev');
