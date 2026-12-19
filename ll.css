@@ -2341,7 +2341,7 @@ textarea.mind-show{
 }
 .idea-chips{
   display:flex;flex-wrap:wrap;gap:5px;
-  max-height:180px;overflow-y:auto;
+  /* 全部展示，不滚动（原来 max-height:180px + overflow-y:auto） */
   padding:8px;
   border:1px solid var(--line);border-radius:9px;
   background:var(--panel2);
