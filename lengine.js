@@ -1035,6 +1035,11 @@
         if (mindTxt) user = user + '\n\n' + mindTxt;
       }
     } catch (e) {}
+    /* 人物表现样本（开关关 → 返回空串，user 不变） */
+    try {
+      const sampTxt = sampleBlock(book);
+      if (sampTxt) user = user + '\n\n' + sampTxt;
+    } catch (e) {}
     /* 细腻描写预设：开启时追加到 system 末尾（原文原样） */
     let sys = P.system;
     try {
@@ -1092,6 +1097,35 @@
         + calls);
     }
     return parts.join('\n\n');
+  }
+
+  /* ---------- 人物表现样本（正文生成用） ----------
+     开关：book.sampleCfg.on（默认关）。
+     关 → 返回空串（user 一个字符都不变）。
+     开 → 只列「有样本」的人物；没样本的不出现。
+     · 与「本场怎么演」的关系：样本是这个人一贯的样子（默认），
+       「本场怎么演」是这一场的调整 → 冲突时以本场为准。 */
+  function sampleBlock(book) {
+    if (!book || !book.sampleCfg || !book.sampleCfg.on) return '';
+    const people = (book.facts && book.facts.people) || [];
+    const lines = [];
+    people.forEach(p => {
+      const ss = (p.samples || []).map(x => (x && x.text) ? String(x.text).trim() : '').filter(Boolean);
+      if (!ss.length) return;
+      lines.push('');
+      lines.push('■ ' + (p.name || '无名'));
+      ss.forEach(t => {
+        lines.push('「' + t.replace(/\n/g, '\n') + '」');
+      });
+    });
+    if (!lines.length) return '';
+    return '【人物表现样本】（这是这些人物一贯说话、做事的样子，默认照这个来写）\n'
+      + lines.join('\n').replace(/^\n/, '')
+      + '\n\n'
+      + '【样本用法】\n'
+      + '· 样本给人物的「味道」：句子长短、用字、节奏、称呼方式——照着这个路子写。\n'
+      + '· 不要照抄样本里的句子，也不要每次都写同一个动作。\n'
+      + '· 如果这一场的【本场人物与说话方式】跟样本不一致，以本场为准（那是这一场的调整）。';
   }
 
   /* ---------- 给人物设计口头禅 ----------
@@ -2243,7 +2277,7 @@
     cw, briefText, docOf, bookDoc, unitDoc, splitParts, outlinePlan,
     ensureManualDraft, genPartElements, factsBlock, normPays, extractFsIds, fsPaidBlock, unitOfCellMain, syncTierFromCell, syncTierToCell, itemsBlockFor, fsBlock, spineAtBlock, prevBlock, prevUnitOf, readerKnowBlock, tierOf, feedbackOf,
     dueForeshadows, foreshadowOutlineRule, draftFsRule, outlineFsPlan,
-    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, genCatchphrase, checkPartOutput, perfBlock, callsBlock, settingForDraft, autoDraft, joinDraft, splitForPolish, polishInChunks,
+    genBookStep, genUnitStep, genPart, genPartSafe, genHumanize, genCatchphrase, checkPartOutput, perfBlock, callsBlock, settingForDraft, sampleBlock, autoDraft, joinDraft, splitForPolish, polishInChunks,
     parseCast, parseSpine, parseRelay, applyRelay, parseNewPeople, parseNewWorldRules, fuzzyMatchForeshadow, matchForeshadow, extractFsIds,
     progressAuditData, genAudit, parseStages, sizePlan, parseVolumes, volumePlan, genVolumes, genOneVolume, genSpineRange, autoPhases, normalizePhases, mergeCells, detectRestart,
     renumber, sortByOldIdx, markStale, clearStale, buildUnitsFromSpine, totalWords,
