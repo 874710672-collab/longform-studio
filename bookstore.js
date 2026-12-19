@@ -162,6 +162,8 @@
       /* 人物心智：经历与候选，默认空数组（老数据零影响） */
       if (!Array.isArray(pp.past)) pp.past = [];
       if (!Array.isArray(pp.pastPending)) pp.pastPending = [];
+      /* 能力/技能变化（交棒单提取），默认空数组 */
+      if (!Array.isArray(pp.abilities)) pp.abilities = [];
     });
     /* 心智开关，默认关闭（老书打开即关闭，不影响原有流程） */
     if (!b.mindCfg || typeof b.mindCfg !== 'object') {
@@ -193,6 +195,10 @@
     /* 每稿独立单元列表（兼容老数据） */
     if (window.DRAFTS) DRAFTS.migrate(b);
     if (typeof b.fsSeq !== 'number') b.fsSeq = b.foreshadow.length;
+    /* 人物能力是否注入 AI（默认关） */
+    if (!b.abilityCfg || typeof b.abilityCfg !== 'object') b.abilityCfg = { on: false };
+    if (typeof b.abilityCfg.on !== 'boolean') b.abilityCfg.on = false;
+
     /* 发散构想历史（独立页面用），默认空数组 */
     if (!Array.isArray(b.ideas)) b.ideas = [];
     b.ideas.forEach((it, i) => {
