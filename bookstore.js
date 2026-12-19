@@ -164,6 +164,8 @@
       if (!Array.isArray(pp.pastPending)) pp.pastPending = [];
       /* 能力/技能变化（交棒单提取），默认空数组 */
       if (!Array.isArray(pp.abilities)) pp.abilities = [];
+      /* 表现样本（正文片段） */
+      if (!Array.isArray(pp.samples)) pp.samples = [];
     });
     /* 心智开关，默认关闭（老书打开即关闭，不影响原有流程） */
     if (!b.mindCfg || typeof b.mindCfg !== 'object') {
@@ -195,6 +197,10 @@
     /* 每稿独立单元列表（兼容老数据） */
     if (window.DRAFTS) DRAFTS.migrate(b);
     if (typeof b.fsSeq !== 'number') b.fsSeq = b.foreshadow.length;
+    /* 人物表现样本是否注入 AI（默认关） */
+    if (!b.sampleCfg || typeof b.sampleCfg !== 'object') b.sampleCfg = { on: false };
+    if (typeof b.sampleCfg.on !== 'boolean') b.sampleCfg.on = false;
+
     /* 人物能力是否注入 AI（默认关） */
     if (!b.abilityCfg || typeof b.abilityCfg !== 'object') b.abilityCfg = { on: false };
     if (typeof b.abilityCfg.on !== 'boolean') b.abilityCfg.on = false;
