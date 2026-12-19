@@ -727,7 +727,7 @@
   }
 
   /* ---------- 编辑人物 ---------- */
-  /* 人物编辑弹窗：能力区（交棒单提取，只增不减，可看可删） */
+  /* 人物编辑弹窗：能力区（交棒单提取 + 手动添加/编辑/删除） */
   function mountAbilitySection(host, b, p, root) {
     if (!host) return;
     const el = A.el;
@@ -736,6 +736,148 @@
 
     const wrap = el('div', 'ab-edit');
 
+    /* 正在编辑的能力 id（空 = 不编辑），或 'new' 表示新增 */
+    let editingId = null;
+    let draft = null;   // { unit, ability, kind }
+
+    const KINDS = ['获得', '升级', '失去'];
+
+    const saveAll = () => {
+      A.persist();
+      try { A.render(); } catch (e) {}
+    };
+
+    /* 一行：显示态 或 编辑态 */
+    function renderRow(a) {
+      const row = el('div', 'ab-edit-row');
+      const k = a.kind || '获得';
+
+      if (editingId === a.id && draft) {
+        row.classList.add('editing');
+        const uIn = el('input', 'ab-in ab-in-unit');
+        uIn.type = 'number';
+        uIn.value = draft.unit || '';
+        uIn.placeholder = '篇';
+        uIn.oninput = () => { draft.unit = Number(uIn.value) || 0; };
+        row.appendChild(uIn);
+
+        const kSel = el('select', 'ab-in ab-in-kind');
+        KINDS.forEach(x => {
+          const o = document.createElement('option');
+          o.value = x; o.textContent = x;
+          if (x === draft.kind) o.selected = true;
+          kSel.appendChild(o);
+        });
+        kSel.onchange = () => { draft.kind = kSel.value; };
+        row.appendChild(kSel);
+
+        const tIn = el('input', 'ab-in ab-in-txt');
+        tIn.value = draft.ability || '';
+        tIn.placeholder = '能力名称';
+        tIn.oninput = () => { draft.ability = tIn.value; };
+        row.appendChild(tIn);
+
+        const ok = el('button', 'mini on ab-edit-ok', '✓');
+        ok.title = '保存';
+        ok.onclick = () => {
+          const ab = String(draft.ability || '').trim();
+          if (!ab) { toast('能力名称不能空'); tIn.focus(); return; }
+          a.unit = Number(draft.unit) || 0;
+          a.kind = draft.kind || '获得';
+          a.ability = ab;
+          editingId = null; draft = null;
+          saveAll();
+          paintable();
+          toast('已保存');
+        };
+        row.appendChild(ok);
+
+        const cancel = el('button', 'mini ab-edit-cancel', '取消');
+        cancel.onclick = () => { editingId = null; draft = null; paintable(); };
+        row.appendChild(cancel);
+
+        setTimeout(() => tIn.focus(), 40);
+        return row;
+      }
+
+      row.appendChild(el('span', 'fi-abil-k ' + (k === '失去' ? 'lost' : k === '升级' ? 'up' : 'gain'), k));
+      row.appendChild(el('span', 'fi-abil-u', a.unit ? ('第' + a.unit + '篇') : '—'));
+      row.appendChild(el('span', 'fi-abil-t', a.ability || ''));
+
+      const ed = el('button', 'mini ab-edit-btn', '✎');
+      ed.title = '编辑这条能力';
+      ed.onclick = () => {
+        editingId = a.id;
+        draft = { unit: a.unit || 0, kind: a.kind || '获得', ability: a.ability || '' };
+        paintable();
+      };
+      row.appendChild(ed);
+
+      const del = el('button', 'mini danger-t ab-edit-del', '×');
+      del.title = '删除这条能力';
+      del.onclick = () => {
+        p.abilities = p.abilities.filter(x => x.id !== a.id);
+        saveAll();
+        paintable();
+        toast('已删除');
+      };
+      row.appendChild(del);
+      return row;
+    }
+
+    /* 新增一行（编辑态） */
+    function renderNewRow() {
+      const row = el('div', 'ab-edit-row ab-edit-new editing');
+      const uIn = el('input', 'ab-in ab-in-unit');
+      uIn.type = 'number';
+      uIn.value = draft.unit || '';
+      uIn.placeholder = '篇';
+      uIn.oninput = () => { draft.unit = Number(uIn.value) || 0; };
+      row.appendChild(uIn);
+
+      const kSel = el('select', 'ab-in ab-in-kind');
+      KINDS.forEach(x => {
+        const o = document.createElement('option');
+        o.value = x; o.textContent = x;
+        if (x === draft.kind) o.selected = true;
+        kSel.appendChild(o);
+      });
+      kSel.onchange = () => { draft.kind = kSel.value; };
+      row.appendChild(kSel);
+
+      const tIn = el('input', 'ab-in ab-in-txt');
+      tIn.value = draft.ability || '';
+      tIn.placeholder = '能力名称';
+      tIn.oninput = () => { draft.ability = tIn.value; };
+      row.appendChild(tIn);
+
+      const ok = el('button', 'mini on ab-edit-ok', '✓');
+      ok.title = '添加';
+      ok.onclick = () => {
+        const ab = String(draft.ability || '').trim();
+        if (!ab) { toast('能力名称不能空'); tIn.focus(); return; }
+        p.abilities.push({
+          id: 'ab' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 5),
+          unit: Number(draft.unit) || 0,
+          ability: ab,
+          kind: draft.kind || '获得',
+          at: Date.now()
+        });
+        editingId = null; draft = null;
+        saveAll();
+        paintable();
+        toast('已添加');
+      };
+      row.appendChild(ok);
+
+      const cancel = el('button', 'mini ab-edit-cancel', '取消');
+      cancel.onclick = () => { editingId = null; draft = null; paintable(); };
+      row.appendChild(cancel);
+
+      setTimeout(() => tIn.focus(), 40);
+      return row;
+    }
+
     const paintable = () => {
       wrap.innerHTML = '';
       const head = el('div', 'ab-edit-head');
@@ -743,35 +885,32 @@
       if (p.abilities.length) {
         head.appendChild(el('span', 'ab-edit-n', p.abilities.length + ' 条'));
       }
+      const addBtn = el('button', 'mini ab-add-btn', '＋ 手动添加');
+      addBtn.onclick = () => {
+        if (editingId === 'new') return;
+        editingId = 'new';
+        draft = { unit: 0, kind: '获得', ability: '' };
+        paintable();
+      };
+      head.appendChild(addBtn);
       wrap.appendChild(head);
 
-      if (!p.abilities.length) {
+      if (!p.abilities.length && editingId !== 'new') {
         wrap.appendChild(el('div', 'ab-edit-empty',
-          '还没有能力记录。交棒单会自动提取每篇的技能变化。'));
+          '还没有能力记录。交棒单会自动提取每篇的技能变化；也可以点「＋ 手动添加」。'));
         return;
       }
+
       wrap.appendChild(el('div', 'ab-edit-hint',
-        '来自交棒单的自动提取，只增不减。不需要的可以删。'));
+        '来自交棒单的自动提取，只增不减。可手动添加、编辑或删除。'));
+
+      if (editingId === 'new' && draft) {
+        wrap.appendChild(renderNewRow());
+      }
 
       /* 按篇数倒序（最新在上） */
       p.abilities.slice().sort((a, b2) => (b2.unit || 0) - (a.unit || 0)).forEach(a => {
-        const row = el('div', 'ab-edit-row');
-        const k = a.kind || '获得';
-        row.appendChild(el('span', 'fi-abil-k ' + (k === '失去' ? 'lost' : k === '升级' ? 'up' : 'gain'), k));
-        row.appendChild(el('span', 'fi-abil-u', '第' + (a.unit || '?') + '篇'));
-        row.appendChild(el('span', 'fi-abil-t', a.ability || ''));
-        const del = el('button', 'mini danger-t ab-edit-del', '×');
-        del.title = '删除这条能力';
-        del.onclick = () => {
-          p.abilities = p.abilities.filter(x => x.id !== a.id);
-          A.persist();
-          paintable();
-          /* 同步事实表卡片（sheet 是独立的，重绘页面不会影响弹窗） */
-          try { A.render(); } catch (e) {}
-          toast('已删除');
-        };
-        row.appendChild(del);
-        wrap.appendChild(row);
+        wrap.appendChild(renderRow(a));
       });
     };
 
