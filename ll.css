@@ -2575,3 +2575,24 @@ textarea.mind-show{
 
 /* 旧的编辑态样式不再需要 */
 .idea-item-edit{ display:none; }
+
+/* 爽点两类分组 */
+.idea-kind-t{
+  font-size:11.5px;
+  color:var(--sub);
+  margin:10px 0 5px;
+  font-weight:600;
+}
+.sp-mgr-head{
+  font-size:11.5px;
+  font-weight:600;
+  color:var(--accent2);
+  margin:12px 0 4px;
+  padding-bottom:4px;
+  border-bottom:1px solid rgba(185,166,255,.2);
+}
+.sp-mgr-head:first-child{ margin-top:6px; }
+.sp-mgr-addrow{
+  display:flex;gap:6px;margin-top:8px;
+}
+.sp-mgr-addrow .sp-mgr-add{ flex:1; }
