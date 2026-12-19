@@ -478,9 +478,15 @@
       }
     };
     goWrap.appendChild(go);
-    if (sel.sp.size || sel.who.size || (sel.idea || '').trim()) {
+    if (sel.sp.size || sel.who.size || sel.refs.size || (sel.idea || '').trim()) {
       const clr = el('button', 'mini', '清空选择');
-      clr.onclick = () => { sel.sp.clear(); sel.who.clear(); sel.idea = ''; render(); };
+      clr.onclick = () => {
+        sel.sp.clear();
+        sel.who.clear();
+        sel.refs.clear();
+        sel.idea = '';
+        render();
+      };
       goWrap.appendChild(clr);
     }
     wrap.appendChild(goWrap);
