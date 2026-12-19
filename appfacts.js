@@ -80,6 +80,28 @@
     ));
     stage.appendChild(abBar);
 
+    /* 表现样本注入开关（AI 可选读） */
+    const smCfg = b.sampleCfg || (b.sampleCfg = { on: false });
+    const anySample = (f.people || []).some(p => Array.isArray(p.samples) && p.samples.length);
+    const smBar = el('div', 'card ab-cfg-bar');
+    const smRow = el('div', 'ab-cfg-row');
+    smRow.appendChild(el('span', 'ab-cfg-t', '表现样本注入 AI'));
+    const smBtn = el('button', 'mini' + (smCfg.on ? ' on' : ''), smCfg.on ? '开' : '关');
+    smBtn.onclick = () => {
+      smCfg.on = !smCfg.on;
+      A.persist();
+      A.render();
+    };
+    smRow.appendChild(smBtn);
+    smBar.appendChild(smRow);
+    smBar.appendChild(el('div', 'hint',
+      '表现样本＝从正文里挑出的该人物段落，AI 写正文时照它模仿说话方式/行为。' +
+      (anySample ? '' : '书里还没有样本（在人物「编辑」里添加）。') +
+      '<br>建议：主要人物 2-5 个，每人 1-3 段，每段 100-200 字（太长会撑大提示词）。' +
+      '<br>开关关着＝正文提示词一个字都不变。'
+    ));
+    stage.appendChild(smBar);
+
     const pc = el('div', 'card');
     const ph = el('h3', '', '人物');
     ph.appendChild(el('span', 'tag', peopleN ? String(peopleN) : '空'));
@@ -727,6 +749,127 @@
   }
 
   /* ---------- 编辑人物 ---------- */
+  /* ---------- 人物表现样本（正文片段，给 AI 模仿） ----------
+     · 每行只显示一行（截断）
+     · 点击一行 → 打开编辑窗口（可看全文/改/删）
+     · 「＋ 添加样本」→ 新建窗口（粘贴） */
+  function mountSampleSection(host, b, p) {
+    if (!host) return;
+    const el = A.el;
+    const toast = A.toast;
+    if (!Array.isArray(p.samples)) p.samples = [];
+
+    const wrap = el('div', 'sm-edit');
+
+    const paintable = () => {
+      wrap.innerHTML = '';
+      const head = el('div', 'sm-edit-head');
+      head.appendChild(el('span', 'sm-edit-t', '表现样本'));
+      if (p.samples.length) head.appendChild(el('span', 'sm-edit-n', p.samples.length + ' 段'));
+
+      const add = el('button', 'mini sm-add-btn', '＋ 添加样本');
+      add.onclick = () => openSampleEditor(b, p, null, () => { paintable(); });
+      head.appendChild(add);
+      wrap.appendChild(head);
+
+      if (!p.samples.length) {
+        wrap.appendChild(el('div', 'sm-edit-empty',
+          '还没有表现样本。挑一段这个人物的正文（说话/动作）贴进来，AI 写正文时会照这个学。'));
+        return;
+      }
+
+      wrap.appendChild(el('div', 'sm-edit-hint', '一行一段，点开可看全文、改、删。'));
+
+      p.samples.forEach(sm => {
+        const row = el('div', 'sm-edit-row');
+        const txt = el('div', 'sm-edit-line');
+        txt.textContent = (sm.text || '').replace(/\n/g, ' ').slice(0, 60) || '（空）';
+        if (sm.fromUnit) txt.appendChild(el('span', 'sm-edit-from', '第' + sm.fromUnit + '篇'));
+        row.appendChild(txt);
+        row.onclick = () => openSampleEditor(b, p, sm, () => { paintable(); });
+        wrap.appendChild(row);
+      });
+    };
+
+    paintable();
+    host.appendChild(wrap);
+  }
+
+  /* 样本编辑窗口：新建（sm=null）或编辑已有 */
+  function openSampleEditor(b, p, sm, afterSave) {
+    const el = A.el;
+    const toast = A.toast;
+    const isNew = !sm;
+    const host = document.createElement('div');
+    host.className = 'mat-confirm-back';
+    host.innerHTML =
+      '<div class="mat-confirm-card sm-editor-card">'
+      + '<h2>' + (isNew ? '添加表现样本' : '表现样本') + '<button class="close">×</button></h2>'
+      + '<div class="hint">从正文里挑一段（这个人物的说话/动作），贴进来。'
+      + '<br>AI 写正文时会照这段话的「路子」模仿：句子长短、用字、节奏。</div>'
+      + '<div class="sm-editor-from">'
+      + '<span class="sub">来自第</span>'
+      + '<input type="number" id="smFrom" class="sm-in sm-in-unit" value="' + ((sm && sm.fromUnit) || '') + '" placeholder="篇">'
+      + '<span class="sub">篇（可留空）</span>'
+      + '</div>'
+      + '<textarea class="sm-in sm-ta" id="smTa" rows="8" placeholder="把正文里的一段贴在这里…"></textarea>'
+      + '<div class="sm-editor-meta" id="smMeta"></div>'
+      + '<div class="sheet-acts sm-acts">'
+      + (isNew ? '' : '<button class="ghost-btn danger-t" id="smDel">删除</button>')
+      + '<button class="ghost-btn" id="smCancel">取消</button>'
+      + '<button class="primary-btn" id="smSave">保存</button>'
+      + '</div>'
+      + '</div>';
+    document.body.appendChild(host);
+    const ta = host.querySelector('#smTa');
+    const meta = host.querySelector('#smMeta');
+    ta.value = (sm && sm.text) || '';
+    const upd = () => { meta.textContent = (ta.value || '').trim().length + ' 字'; };
+    upd();
+    ta.oninput = upd;
+
+    const close = () => host.remove();
+    host.querySelector('.close').onclick = close;
+    host.querySelector('#smCancel').onclick = close;
+    host.onclick = (e) => { if (e.target === host) close(); };
+
+    host.querySelector('#smSave').onclick = () => {
+      const t = ta.value || '';
+      if (!t.trim()) { toast('内容不能空'); ta.focus(); return; }
+      const fromUnit = Number(host.querySelector('#smFrom').value) || 0;
+      if (isNew) {
+        p.samples.push({
+          id: 'sm' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 5),
+          text: t.trim(),
+          fromUnit: fromUnit || 0,
+          at: Date.now()
+        });
+      } else {
+        sm.text = t.trim();
+        sm.fromUnit = fromUnit || 0;
+      }
+      A.persist();
+      try { A.render(); } catch (e) {}
+      close();
+      A.toast(isNew ? '已添加样本' : '已保存');
+      if (afterSave) afterSave();
+    };
+
+    if (!isNew) {
+      const del = host.querySelector('#smDel');
+      if (del) del.onclick = () => {
+        p.samples = p.samples.filter(x => x.id !== sm.id);
+        A.persist();
+        try { A.render(); } catch (e) {}
+        close();
+        A.toast('已删除');
+        if (afterSave) afterSave();
+      };
+    }
+
+    setTimeout(() => ta.focus(), 60);
+  }
+
   /* 人物编辑弹窗：能力区（交棒单提取 + 手动添加/编辑/删除） */
   function mountAbilitySection(host, b, p, root) {
     if (!host) return;
@@ -950,6 +1093,8 @@
     html += `<div class="field"><label>当前状态（已死/已离场/…）</label><input data-k="status" value="${esc(p.status)}" placeholder="例如：已死、已离场、失忆"></div>`;
     /* 人物能力（交棒单自动提取的）—— 可看可删 */
     html += `<div id="abilSlot"></div>`;
+    /* 人物表现样本（正文片段，给 AI 模仿用） */
+    html += `<div id="sampleSlot"></div>`;
     /* 人物心智：经历区（新增，独立保存，不参与上面的 data-k 收集） */
     html += `<div id="mindSlot"></div>`;
     html += `<div class="sheet-acts"><button class="primary-btn" id="saveP">保存</button></div>`;
@@ -964,6 +1109,9 @@
 
       /* 挂载能力区（可看可删） */
       try { mountAbilitySection(root.querySelector('#abilSlot'), b, p, root); } catch (e) {}
+
+      /* 挂载表现样本区 */
+      try { mountSampleSection(root.querySelector('#sampleSlot'), b, p); } catch (e) {}
 
       const cpInp = root.querySelector('#cpInput');
       const status = root.querySelector('#cpStatus');
