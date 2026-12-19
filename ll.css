@@ -2651,3 +2651,34 @@ textarea.mind-show{
   color:var(--sub);
   margin-left:4px;
 }
+
+/* 能力区：手动添加 / 编辑态 */
+.ab-edit-head{ flex-wrap:wrap; }
+.ab-add-btn{ margin-left:auto; font-size:10.5px !important; }
+.ab-edit-row.editing{ flex-wrap:wrap; gap:4px; }
+.ab-in{
+  padding:4px 6px;
+  font-size:11px;
+  border-radius:5px;
+  border:1px solid var(--line);
+  background:var(--panel2);
+  color:var(--fg);
+  font-family:inherit;
+}
+.ab-in:focus{ outline:none; border-color:rgba(185,166,255,.5); }
+.ab-in-unit{ width:42px; flex:0 0 auto; text-align:center; }
+.ab-in-kind{ width:56px; flex:0 0 auto; }
+.ab-in-txt{ flex:1 1 80px; min-width:0; }
+.ab-edit-btn{
+  margin-left:auto;
+  padding:1px 6px !important;
+  font-size:11px !important;
+  line-height:1.4;
+  flex:0 0 auto;
+}
+.ab-edit-ok, .ab-edit-cancel{
+  padding:2px 7px !important;
+  font-size:11px !important;
+  flex:0 0 auto;
+}
+.ab-edit-new{ background:rgba(185,166,255,.06); border-radius:6px; }
