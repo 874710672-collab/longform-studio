@@ -76,6 +76,28 @@
           + '没写口头禅的人就是没有，不要给他编一个）');
       }
     }
+    /* 人物能力/技能（交棒单提取的）—— 只有开关打开时注入 AI。
+       默认关：这些只是给作者看的账本，AI 不知道 */
+    if (book.abilityCfg && book.abilityCfg.on) {
+      const abLines = [];
+      (f.people || []).forEach(p => {
+        const abs = (p.abilities || []).filter(x => x && x.ability);
+        if (!abs.length) return;
+        /* 当前有效的能力：按篇数排序，取最新的状态（失去/升级覆盖旧的同名） */
+        const cur = {};
+        abs.slice().sort((a, b) => (a.unit || 0) - (b.unit || 0)).forEach(x => {
+          if (x.kind === '失去') delete cur[x.ability];
+          else cur[x.ability] = x;
+        });
+        const list = Object.values(cur).map(x => x.ability + (x.unit ? '（第' + x.unit + '篇' + (x.kind === '升级' ? '升级' : '获得') + '）' : ''));
+        if (list.length) abLines.push(p.name + '：' + list.join('、'));
+      });
+      if (abLines.length) {
+        L.push('【人物能力】（这些是他们目前具备的能力，不要让他们表现得不会）');
+        abLines.forEach(x => L.push('- ' + x));
+      }
+    }
+
     if (f.world && f.world.length) {
       L.push('【世界规则】（只读）');
       f.world.forEach(w => L.push('- ' + (typeof w === 'string' ? w : w.rule)));
@@ -1363,6 +1385,7 @@
     const mustRaw = sec('下一单元必须接住的');
     const openingRaw = sec('留给下一单元的开场画面');
     const itemsRaw = sec('关键道具去向');
+    const ablRaw = sec('本篇能力变化');
 
     const changes = changesRaw.split('\n').map(l => l.trim().replace(/^[-·\d.、]\s*/, '')).filter(Boolean)
       .map(l => { const f = l.split(/[｜|]/); return { name: (f[0] || '').trim(), what: (f[1] || '').trim() }; })
@@ -1381,9 +1404,20 @@
       })
       .filter(x => x.name);
 
+    /* 能力变化：每行 姓名｜能力｜变化类型。容错：没有第三段就当「获得」 */
+    const ablLines = ablRaw.split('\n').map(l => l.trim().replace(/^[-·\d.、]\s*/, '')).filter(l => l && l !== '无' && l.indexOf('｜') > 0)
+      .map(l => {
+        const f = l.split(/[｜|]/).map(x => x.trim());
+        let kind = f[2] || '获得';
+        if (!/获得|升级|失去/.test(kind)) kind = '获得';
+        const k = kind.match(/获得|升级|失去/)[0];
+        return { name: f[0] || '', ability: f[1] || '', kind: k };
+      })
+      .filter(x => x.name && x.ability);
+
     return {
       timePlace: timePlace.replace(/^[（(]|[）)]$/g, ''),
-      present, changes, itemLines,
+      present, changes, itemLines, ablLines,
       solved: solvedRaw.replace(/^[（(]|[）)]$/g, ''),
       plants,
       /* 回收的伏笔：尽量规整成「F01｜描述」每行一条，
@@ -1533,7 +1567,7 @@
   /* 把交棒单回写进书：伏笔表 + 人物状态 + 读者知识 */
   function applyRelay(book, u, relayText) {
     const r = parseRelay(relayText);
-    let changed = { plants: 0, pays: 0, states: 0, items: 0 };
+    let changed = { plants: 0, pays: 0, states: 0, items: 0, abilities: 0 };
 
     /* 0.5 同步关键道具的持有者与状态 */
     if (r.itemLines && r.itemLines.length && book.facts && Array.isArray(book.facts.items)) {
@@ -1630,6 +1664,27 @@
       const p = (book.facts.people || []).find(x => x.name === c.name);
       if (p) { p.status = c.what; changed.states++; }
     });
+
+    /* 3.5 人物能力变化 → people[].abilities[]（只增不减；同一单元重复应用不重复加） */
+    if (r.ablLines && r.ablLines.length) {
+      r.ablLines.forEach(a => {
+        const p = (book.facts.people || []).find(x => x.name === a.name);
+        if (!p) return;
+        if (!Array.isArray(p.abilities)) p.abilities = [];
+        /* 去重：同一单元 + 同一能力 + 同一变化类型 不重复加 */
+        const dup = p.abilities.some(x => x.unitId === u.id && x.ability === a.ability && x.kind === a.kind);
+        if (dup) return;
+        p.abilities.push({
+          id: 'ab' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 5),
+          unit: u.idx + 1,
+          unitId: u.id,
+          ability: a.ability,
+          kind: a.kind,
+          at: Date.now()
+        });
+        changed.abilities++;
+      });
+    }
 
     /* 4. 时间轴锚点：同一单元只保留一条，重复应用时覆盖 */
     if (r.timePlace) {
