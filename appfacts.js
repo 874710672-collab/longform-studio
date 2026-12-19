@@ -102,19 +102,25 @@
           const cp = el('div', 'fi-catch', '口头禅：' + p.catchphrase);
           row.appendChild(cp);
         }
-        /* 能力/技能（交棒单提取，按篇数倒序：最新在上） */
+        /* 能力/技能：卡片上只显示最新添加的一条，其余在「编辑」弹窗里看 */
         if (Array.isArray(p.abilities) && p.abilities.length) {
-          const ab = el('div', 'fi-abil');
-          const list = p.abilities.slice().sort((a, b) => (b.unit || 0) - (a.unit || 0));
-          list.forEach(a => {
+          /* 最新添加的那条：at 最大；at 相同（同一篇里一起加的）取数组里靠后的（push 顺序） */
+          const last = p.abilities
+            .map((a, idx) => ({ a, idx }))
+            .sort((x, y) => ((y.a.at || 0) - (x.a.at || 0)) || (y.idx - x.idx))[0].a;
+          if (last) {
+            const ab = el('div', 'fi-abil');
             const it = el('div', 'fi-abil-item');
-            const k = a.kind || '获得';
+            const k = last.kind || '获得';
             it.appendChild(el('span', 'fi-abil-k ' + (k === '失去' ? 'lost' : k === '升级' ? 'up' : 'gain'), k));
-            it.appendChild(el('span', 'fi-abil-u', '第' + (a.unit || '?') + '篇'));
-            it.appendChild(el('span', 'fi-abil-t', a.ability || ''));
+            it.appendChild(el('span', 'fi-abil-u', '第' + (last.unit || '?') + '篇'));
+            it.appendChild(el('span', 'fi-abil-t', last.ability || ''));
+            if (p.abilities.length > 1) {
+              it.appendChild(el('span', 'fi-abil-more', '（共 ' + p.abilities.length + ' 条）'));
+            }
             ab.appendChild(it);
-          });
-          row.appendChild(ab);
+            row.appendChild(ab);
+          }
         }
         if (p.status) {
           const st = el('div', 'fi-status');
@@ -721,6 +727,58 @@
   }
 
   /* ---------- 编辑人物 ---------- */
+  /* 人物编辑弹窗：能力区（交棒单提取，只增不减，可看可删） */
+  function mountAbilitySection(host, b, p, root) {
+    if (!host) return;
+    const el = A.el;
+    const toast = A.toast;
+    if (!Array.isArray(p.abilities)) p.abilities = [];
+
+    const wrap = el('div', 'ab-edit');
+
+    const paintable = () => {
+      wrap.innerHTML = '';
+      const head = el('div', 'ab-edit-head');
+      head.appendChild(el('span', 'ab-edit-t', '能力（技能）'));
+      if (p.abilities.length) {
+        head.appendChild(el('span', 'ab-edit-n', p.abilities.length + ' 条'));
+      }
+      wrap.appendChild(head);
+
+      if (!p.abilities.length) {
+        wrap.appendChild(el('div', 'ab-edit-empty',
+          '还没有能力记录。交棒单会自动提取每篇的技能变化。'));
+        return;
+      }
+      wrap.appendChild(el('div', 'ab-edit-hint',
+        '来自交棒单的自动提取，只增不减。不需要的可以删。'));
+
+      /* 按篇数倒序（最新在上） */
+      p.abilities.slice().sort((a, b2) => (b2.unit || 0) - (a.unit || 0)).forEach(a => {
+        const row = el('div', 'ab-edit-row');
+        const k = a.kind || '获得';
+        row.appendChild(el('span', 'fi-abil-k ' + (k === '失去' ? 'lost' : k === '升级' ? 'up' : 'gain'), k));
+        row.appendChild(el('span', 'fi-abil-u', '第' + (a.unit || '?') + '篇'));
+        row.appendChild(el('span', 'fi-abil-t', a.ability || ''));
+        const del = el('button', 'mini danger-t ab-edit-del', '×');
+        del.title = '删除这条能力';
+        del.onclick = () => {
+          p.abilities = p.abilities.filter(x => x.id !== a.id);
+          A.persist();
+          paintable();
+          /* 同步事实表卡片（sheet 是独立的，重绘页面不会影响弹窗） */
+          try { A.render(); } catch (e) {}
+          toast('已删除');
+        };
+        row.appendChild(del);
+        wrap.appendChild(row);
+      });
+    };
+
+    paintable();
+    host.appendChild(wrap);
+  }
+
   function editPerson(b, i) {
     const p = b.facts.people[i];
     if (typeof p.catchphrase !== 'string') p.catchphrase = '';
@@ -751,6 +809,8 @@
       </div>
     </div>`;
     html += `<div class="field"><label>当前状态（已死/已离场/…）</label><input data-k="status" value="${esc(p.status)}" placeholder="例如：已死、已离场、失忆"></div>`;
+    /* 人物能力（交棒单自动提取的）—— 可看可删 */
+    html += `<div id="abilSlot"></div>`;
     /* 人物心智：经历区（新增，独立保存，不参与上面的 data-k 收集） */
     html += `<div id="mindSlot"></div>`;
     html += `<div class="sheet-acts"><button class="primary-btn" id="saveP">保存</button></div>`;
@@ -762,6 +822,9 @@
       try {
         if (window.MINDPANEL) MINDPANEL.mountPersonSection(root.querySelector('#mindSlot'), b, p);
       } catch (e) {}
+
+      /* 挂载能力区（可看可删） */
+      try { mountAbilitySection(root.querySelector('#abilSlot'), b, p, root); } catch (e) {}
 
       const cpInp = root.querySelector('#cpInput');
       const status = root.querySelector('#cpStatus');
