@@ -24,6 +24,7 @@
   const SPT_DEFAULT = [
     { n: 1, name: '先抑后扬', hint: '压抑拉到满格再释放', kind: 'event' },
     { n: 2, name: '身份揭晓', hint: '信息差被公开', kind: 'event' },
+    { n: 3, name: '今昔对比', hint: '曾经的我 vs 现在的我，爽在时间维度的自我超越', kind: 'event' },
     { n: 4, name: '降维打击', hint: '层级碾压，但用完容易单薄', kind: 'event' },
     { n: 5, name: '第三方背书', hint: '权威/外人认可', kind: 'event' },
     { n: 6, name: '旁观者震惊', hint: '围观反应放大价值', kind: 'event' },
@@ -35,12 +36,17 @@
     { n: 12, name: '掀桌子', hint: '危险，只用于大节点', kind: 'event' },
     { n: 13, name: '恶有恶报', hint: '对手活该，无需负罪感', kind: 'event' },
     { n: 14, name: '先手正义', hint: '被迫反击占道德高地', kind: 'event' },
+    { n: 15, name: '双标合理化', hint: '同样的行为，主角做是正义，对手做是邪恶，靠叙事立场豁免', kind: 'event' },
     { n: 16, name: '替天行道', hint: '危险，代理执行', kind: 'event' },
     { n: 17, name: '信息全知', hint: '读者/主角知道别人不知道的', kind: 'event' },
     { n: 18, name: '剧本在手', hint: '预知类，消除不确定', kind: 'event' },
     { n: 19, name: '即时反馈', hint: '付出立刻兑现', kind: 'event' },
     { n: 20, name: '必赢预期', hint: '爽在怎么赢', kind: 'event' },
     { n: 21, name: '层层加码', hint: '以为到顶还有底牌', kind: 'event' },
+    { n: 22, name: '同类共鸣', hint: '主角替某个群体发声/出气，读者代入群体身份', kind: 'event' },
+    { n: 23, name: '集体荣誉', hint: '所属群体被外部认可，身份自豪感被激活', kind: 'event' },
+    { n: 24, name: '找到组织', hint: '孤独个体发现同类，爽在被理解、不孤单', kind: 'event' },
+    { n: 25, name: '传承延续', hint: '某种技艺/精神被继承发扬，爽在“没断”', kind: 'event' },
     { n: 26, name: '从零到一', hint: '白手起家', kind: 'event' },
     { n: 27, name: '复利滚雪球', hint: '资源越滚越大', kind: 'event' },
     { n: 28, name: '技能精通', hint: '从笨拙到炉火纯青', kind: 'event' },
@@ -137,7 +143,7 @@
      老数据没有 kind 字段 → 当作 'event'（兼容） */
   /* spList 版本：v2 = 加了人设型 50 条（101-150）。
      老用户第一次读到时，把 101-150 补进去（只补一次，用 cfg.spListVer 记） */
-  const SP_VER = 2;
+  const SP_VER = 3;   /* v3：补齐事件型 3/15/22/23/24/25 */
 
   function spList() {
     let raw = null;
@@ -155,20 +161,33 @@
       kind: (x.kind === 'persona') ? 'persona' : 'event'
     }));
 
-    /* 旧版（没有 persona）→ 补上 101-150，然后记版本 */
+    /* 迁移 */
     if (ver < SP_VER) {
-      const hasPersona = list.some(x => x.kind === 'persona');
-      if (!hasPersona) {
-        const usedN = new Set(list.map(x => Number(x.n) || 0));
+      const usedN = new Set(list.map(x => Number(x.n) || 0));
+      let changed = false;
+
+      /* v2：没有 persona → 补 101-150 */
+      if (!list.some(x => x.kind === 'persona')) {
         PERSONA_DEFAULT.forEach(p => {
-          if (!usedN.has(p.n)) list.push({ n: p.n, name: p.name, hint: p.hint, kind: 'persona' });
+          if (!usedN.has(p.n)) { list.push({ n: p.n, name: p.name, hint: p.hint, kind: 'persona' }); usedN.add(p.n); changed = true; }
         });
-        list.sort((a, b) => a.n - b.n);
-        /* 写回存储，之后不再补 */
-        try { Store.setCfg({ spList: list, spListVer: SP_VER }); } catch (e) {}
-      } else {
-        try { Store.setCfg({ spListVer: SP_VER }); } catch (e) {}
       }
+
+      /* v3：只补 v3 新增的这 6 条（3/15/22-25）——不要动用户自己删过别的 */
+      const V3_NEW = [3, 15, 22, 23, 24, 25];
+      if (ver < 3) {
+        V3_NEW.forEach(n => {
+          if (usedN.has(n)) return;
+          const e = SPT_DEFAULT.find(x => x.n === n);
+          if (!e) return;
+          list.push({ n: e.n, name: e.name, hint: e.hint, kind: 'event' });
+          usedN.add(n);
+          changed = true;
+        });
+      }
+
+      if (changed) list.sort((a, b) => a.n - b.n);
+      try { Store.setCfg(changed ? { spList: list, spListVer: SP_VER } : { spListVer: SP_VER }); } catch (e) {}
     }
     return list;
   }
