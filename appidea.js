@@ -465,12 +465,8 @@
     return d.getMonth() + 1 + '/' + d.getDate() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
   }
 
-  /* 正在编辑的历史条目 id（空 = 没有在编辑） */
-  let editingId = null;
-
   function ideaCard(b, it) {
     const card = el('div', 'idea-item' + (it.used ? ' used' : ''));
-    const isEditing = editingId === it.id;
 
     const top = el('div', 'idea-item-top');
     const meta = [];
@@ -482,37 +478,27 @@
 
     if (it.idea) card.appendChild(el('div', 'idea-item-thought', '想法：' + it.idea));
 
-    if (isEditing) {
-      /* 编辑态：一个大 textarea + 保存/取消 */
-      const ta = el('textarea', 'idea-item-edit');
-      ta.value = it.text || '';
-      ta.rows = 8;
-      card.appendChild(ta);
+    /* 常驻可编辑：像分节正文那样，点进去就改，自动保存 + 自动撑高（不滚动） */
+    const ta = el('textarea', 'idea-item-text idea-live');
+    ta.value = it.text || '';
+    ta.placeholder = '直接点这里改，改动会自动保存';
+    card.appendChild(ta);
+    if (window.AUTOFIT) { try { AUTOFIT.attach(ta, { min: 60 }); } catch (e) {} }
 
-      const eops = el('div', 'idea-item-ops');
-      const cancel = el('button', 'mini', '取消');
-      cancel.onclick = () => { editingId = null; render(); };
-      const save = el('button', 'mini on', '保存修改');
-      save.onclick = () => {
-        it.text = ta.value;
-        editingId = null;
-        A.persist();
-        render();
-        A.toast('已保存');
-      };
-      eops.appendChild(cancel); eops.appendChild(save);
-      card.appendChild(eops);
-      setTimeout(() => ta.focus(), 60);
-      return card;
-    }
-
-    const txt = el('div', 'idea-item-text', it.text || '');
-    card.appendChild(txt);
+    let timer = null;
+    const save = () => {
+      const v = ta.value;
+      if (it.text === v) return;
+      it.text = v;
+      A.persist();
+    };
+    ta.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(save, 600);
+    });
+    ta.addEventListener('blur', () => { clearTimeout(timer); save(); });
 
     const ops = el('div', 'idea-item-ops');
-    const editBtn = el('button', 'mini', '编辑');
-    editBtn.onclick = () => { editingId = it.id; render(); };
-    ops.appendChild(editBtn);
     const useBtn = el('button', 'mini' + (it.used ? ' on' : ''), it.used ? '✓ 已用' : '标为已用');
     useBtn.onclick = () => { it.used = !it.used; A.persist(); render(); };
     ops.appendChild(useBtn);
@@ -520,8 +506,9 @@
     const copy = el('button', 'mini', '复制');
     copy.onclick = () => {
       try {
-        if (window.BOOKUI && BOOKUI.copyText) BOOKUI.copyText(it.text);
-        else navigator.clipboard && navigator.clipboard.writeText(it.text);
+        const t = ta.value || '';
+        if (window.BOOKUI && BOOKUI.copyText) BOOKUI.copyText(t);
+        else navigator.clipboard && navigator.clipboard.writeText(t);
         A.toast('已复制');
       } catch (e) {}
     };
