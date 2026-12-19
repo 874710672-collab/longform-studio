@@ -58,6 +58,28 @@
 
     /* 人物 */
     if (factsTab === 'people') {
+    /* 能力注入开关（AI 可选读） */
+    const abCfg = b.abilityCfg || (b.abilityCfg = { on: false });
+    const anyAbility = (f.people || []).some(p => Array.isArray(p.abilities) && p.abilities.length);
+    const abBar = el('div', 'card ab-cfg-bar');
+    const abRow = el('div', 'ab-cfg-row');
+    abRow.appendChild(el('span', 'ab-cfg-t', '能力注入 AI'));
+    const abBtn = el('button', 'mini' + (abCfg.on ? ' on' : ''), abCfg.on ? '开' : '关');
+    abBtn.onclick = () => {
+      abCfg.on = !abCfg.on;
+      A.persist();
+      A.render();
+    };
+    abRow.appendChild(abBtn);
+    abBar.appendChild(abRow);
+    abBar.appendChild(el('div', 'hint',
+      (anyAbility
+        ? '交棒单自动提取的人物能力（技能）。默认只有你能看。'
+        : '还没有能力记录——完成一篇交棒单后会自动提取。') +
+      '打开后，生成单元立意 / 出场配置时会把「人物能力」写进提示词。'
+    ));
+    stage.appendChild(abBar);
+
     const pc = el('div', 'card');
     const ph = el('h3', '', '人物');
     ph.appendChild(el('span', 'tag', peopleN ? String(peopleN) : '空'));
@@ -79,6 +101,20 @@
         if (p.catchphrase) {
           const cp = el('div', 'fi-catch', '口头禅：' + p.catchphrase);
           row.appendChild(cp);
+        }
+        /* 能力/技能（交棒单提取，按篇数倒序：最新在上） */
+        if (Array.isArray(p.abilities) && p.abilities.length) {
+          const ab = el('div', 'fi-abil');
+          const list = p.abilities.slice().sort((a, b) => (b.unit || 0) - (a.unit || 0));
+          list.forEach(a => {
+            const it = el('div', 'fi-abil-item');
+            const k = a.kind || '获得';
+            it.appendChild(el('span', 'fi-abil-k ' + (k === '失去' ? 'lost' : k === '升级' ? 'up' : 'gain'), k));
+            it.appendChild(el('span', 'fi-abil-u', '第' + (a.unit || '?') + '篇'));
+            it.appendChild(el('span', 'fi-abil-t', a.ability || ''));
+            ab.appendChild(it);
+          });
+          row.appendChild(ab);
         }
         if (p.status) {
           const st = el('div', 'fi-status');
