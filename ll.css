@@ -2738,3 +2738,11 @@ textarea.mind-show{
 .sm-ta:focus{ outline:none;border-color:rgba(185,166,255,.7); }
 .sm-editor-meta{ font-size:10.5px;color:var(--sub);margin-top:4px; }
 .sm-acts{ margin-top:10px; }
+
+/* 参考剧情：全书总纲那一行 */
+.idea-ref-book{
+  border-bottom:1px solid rgba(185,166,255,.2);
+  padding-bottom:6px;
+  margin-bottom:4px;
+  color:var(--accent2);
+}
