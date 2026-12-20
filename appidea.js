@@ -214,6 +214,16 @@
   function aim() { const c = Store.cfg(); return (c && c[AIM_KEY]) || ''; }
   function setAim(v) { const p = {}; p[AIM_KEY] = v || ''; Store.setCfg(p); }
 
+  /* ---------- 全书总纲文本 ---------- */
+  function bookDocText(b) {
+    try {
+      const s = b && b.steps && b.steps.book;
+      if (!s || !s.versions) return '';
+      const v = s.versions[s.sel];
+      return v ? String(v.text || '').trim() : '';
+    } catch (e) { return ''; }
+  }
+
   /* ---------- 读已写正文的格子 ---------- */
   function writtenCells(b) {
     const out = [];
@@ -238,7 +248,7 @@
   let initedBook = null;
 
   function resetSel(b) {
-    sel = { sp: new Set(), who: new Set(), refs: new Set(), idea: '', busy: false };
+    sel = { sp: new Set(), who: new Set(), refs: new Set(), idea: '', busy: false, bookDoc: false };
     initedBook = b && b.id;
   }
 
@@ -265,6 +275,12 @@
     /* 作者的想法 */
     const ideaTxt = (sel.idea || '').trim();
     if (ideaTxt) blocks.push('【作者的想法】（必须照做，不能改）\n' + ideaTxt);
+
+    /* 全书总纲（若勾选） */
+    if (sel.bookDoc) {
+      const bd = bookDocText(b);
+      if (bd) blocks.push('【全书总纲·参考】（作者勾选了这一项）\n' + bd.slice(0, 6000));
+    }
 
     /* 参考剧情 */
     if (refs.length) {
@@ -423,9 +439,28 @@
     wrap.appendChild(ta);
 
     /* ---- 参考剧情 ---- */
-    if (written.length) {
-      wrap.appendChild(el('div', 'idea-sec-t', '参考哪些剧情（勾选）'));
-      const refBox = el('div', 'idea-refs');
+    if (written.length || bookDocText(b)) {
+    wrap.appendChild(el('div', 'idea-sec-t', '参考哪些剧情（勾选）'));
+    const refBox = el('div', 'idea-refs');
+    /* 全书总纲 */
+    {
+      const bd = bookDocText(b);
+      if (bd) {
+        const lab = el('label', 'idea-ref-row idea-ref-book');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !!sel.bookDoc;
+        cb.onchange = () => {
+          sel.bookDoc = cb.checked;
+          render();
+        };
+        lab.appendChild(cb);
+        lab.appendChild(el('span', '', '全书总纲 · ' + bd.length + ' 字'));
+        refBox.appendChild(lab);
+      }
+    }
+    /* 各格正文 */
+    {
       written.forEach(w => {
         const lab = el('label', 'idea-ref-row');
         const cb = document.createElement('input');
@@ -440,7 +475,8 @@
         lab.appendChild(t);
         refBox.appendChild(lab);
       });
-      wrap.appendChild(refBox);
+    }
+    wrap.appendChild(refBox);
     }
 
     /* ---- 发散按钮 ---- */
@@ -485,6 +521,7 @@
         sel.who.clear();
         sel.refs.clear();
         sel.idea = '';
+        sel.bookDoc = false;
         render();
       };
       goWrap.appendChild(clr);
